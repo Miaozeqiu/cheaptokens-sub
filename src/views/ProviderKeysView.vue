@@ -13,7 +13,6 @@ const editingKeyId = ref(null)
 const editingRatio = ref(0.8)
 const editingRemark = ref('')
 const deletingKeyId = ref(null)
-const savings50Dialog = ref(null)
 
 const activeKeyCount = computed(() =>
   app.providerKeys.value.filter((item) => item.status === 'active').length,
@@ -131,43 +130,6 @@ async function handleSaveRatio() {
   }
 }
 
-function savings50Label(record) {
-  const spent = Number(record.savings50_spent || 0).toFixed(2)
-  if (record.savings50_locked) return '已结束'
-  if (record.savings50_enabled) return `已开启 ${spent}/50`
-  return '未开启'
-}
-
-function savings50Disabled(record) {
-  return app.providerKeyLoading.value || record.savings50_locked || (!record.savings50_enabled && record.status !== 'active')
-}
-
-function openSavings50Dialog(record) {
-  if (record.savings50_locked || (!record.savings50_enabled && record.status !== 'active')) return
-  const next = !record.savings50_enabled
-  savings50Dialog.value = {
-    id: record.id,
-    next,
-    title: next ? '开启 50 节省计划' : '关闭 50 节省计划',
-    body: next
-      ? '需要先购买 25 元的节省计划（学生券可以 0 元拿下）。请先点开启，然后在 5 分钟内完成购买。这 5 分钟内 Key 不会被调用。之后它只会用于 wan3.0-video 和 wan3.0-video-prime。原价消耗达到 ¥50 会自动关闭，不允许超过 ¥50。手动或自动关闭后，这把 Key 不能再次开启。'
-      : '关闭后，这个 Key 不再参与 wan3.0-video 和 wan3.0-video-prime，并且不能再次开启。',
-  }
-}
-
-function closeSavings50Dialog() {
-  if (app.providerKeyLoading.value) return
-  savings50Dialog.value = null
-}
-
-async function confirmSavings50() {
-  if (!savings50Dialog.value) return
-  const { id, next } = savings50Dialog.value
-  const result = await app.updateProviderKeySavings50(id, next)
-  setNotice(result.message || (result.ok ? '更新成功' : '更新失败'), result.ok ? 'success' : 'error')
-  if (result.ok) savings50Dialog.value = null
-}
-
 async function handleSaveRemark() {
   if (!editingKeyId.value) return
   const result = await app.updateProviderKeyRemark(editingKeyId.value, editingRemark.value)
@@ -259,7 +221,6 @@ onMounted(() => {
                 <tr>
                   <th>备注</th>
                   <th>状态</th>
-                  <th>50节省</th>
                   <th>倍率</th>
                   <th>总收益</th>
                   <th>Key 预览</th>
@@ -278,17 +239,6 @@ onMounted(() => {
                     <span class="pill status-pill" :class="statusChipClass(record.status)">
                       {{ formatProviderKeyStatus(record.status) }}
                     </span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      class="plan-chip"
-                      :class="{ on: record.savings50_enabled }"
-                      :disabled="savings50Disabled(record)"
-                      @click="openSavings50Dialog(record)"
-                    >
-                      {{ savings50Label(record) }}
-                    </button>
                   </td>
                   <td>
                     <button type="button" class="ratio-chip" @click="openRatioEditor(record)">
@@ -461,47 +411,6 @@ onMounted(() => {
       </div>
     </Transition>
 
-    <Transition name="provider-dialog">
-      <div v-if="savings50Dialog" class="dialog-overlay" @mousedown.self="closeSavings50Dialog">
-        <div class="dialog-card" :class="savings50Dialog.next ? 'savings-dialog' : 'dialog-card--compact'">
-          <div class="dialog-header">
-            <div class="provider-dialog-header-actions">
-              <button type="button" class="dialog-close-icon" :disabled="app.providerKeyLoading.value" @click="closeSavings50Dialog">
-                <svg viewBox="0 0 1024 1024" aria-hidden="true">
-                  <path d="M566.98 521.1 856.88 231.19c14.64-14.63 14.64-38.76 0-53.39l-1.58-1.58c-14.63-14.64-38.76-14.64-53.39 0L512 466.52 222.09 176.21c-14.63-14.64-38.76-14.64-53.39 0l-1.58 1.58c-15.03 14.63-15.03 38.76 0 53.39l289.91 289.91L167.12 811c-14.64 14.63-14.64 38.76 0 53.39l1.58 1.58c14.63 14.63 38.76 14.63 53.39 0L512 576.07l289.91 289.91c14.63 14.63 38.76 14.63 53.39 0l1.58-1.58c14.64-14.63 14.64-38.76 0-53.39L566.98 521.1z" fill="currentColor" />
-                </svg>
-              </button>
-              <button type="button" class="primary-button provider-dialog-submit" :disabled="app.providerKeyLoading.value" @click="confirmSavings50">
-                {{ app.providerKeyLoading.value ? '保存中...' : (savings50Dialog.next ? '确认开启' : '确认关闭') }}
-              </button>
-            </div>
-          </div>
-          <div class="provider-dialog-form provider-dialog-form--compact">
-            <h3 class="savings-dialog-title">{{ savings50Dialog.title }}</h3>
-            <p v-if="savings50Dialog.next" class="savings-earn">大约可以多拿 10 块</p>
-            <p v-if="savings50Dialog.next" class="savings-warn">
-              开启后5分钟内购买<br>
-              剩下最后25-30元余额再买<br>
-              <strong>千万不要只开不买！！！</strong><br>
-              <strong>千万不要只开不买！！！</strong><br>
-              <strong>千万不要只开不买！！！</strong>
-            </p>
-            <p v-if="!savings50Dialog.next" class="hint-text">{{ savings50Dialog.body }}</p>
-            <p v-if="savings50Dialog.next" class="savings-buy">
-              请在
-              <a href="https://university.aliyun.com/buycenter/?spm=5176.28623341.J_dE6iKTQZWCaqh5bpcaeTX.2.61d13180Oo9OhV" target="_blank" rel="noreferrer">此处</a>
-              购买「大模型服务」中的【高校】入门型 AI 通用节省计划，点「立即购买」。
-            </p>
-            <img
-              v-if="savings50Dialog.next"
-              class="savings-shot"
-              src="/savings50-plan.png"
-              alt="云工开物学生权益页：先点顶部学生权益，再在大模型服务里购买入门型 AI 通用节省计划"
-            />
-          </div>
-        </div>
-      </div>
-    </Transition>
 
     <Transition name="provider-dialog">
       <div v-if="showDeleteDialog" class="dialog-overlay" @mousedown.self="closeDeleteDialog">
@@ -736,84 +645,6 @@ onMounted(() => {
 .status-pill.status-muted {
   background: var(--surface-muted);
   color: var(--text-secondary);
-}
-
-.plan-chip {
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.plan-chip.on {
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.plan-chip:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.savings-dialog-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 750;
-  color: var(--text-primary);
-}
-
-.savings-dialog {
-  width: min(100%, 640px);
-  max-height: min(86dvh, 760px);
-  overflow: auto;
-}
-
-.savings-earn {
-  margin: 8px 0 0;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--success);
-}
-
-.savings-warn {
-  margin: 10px 0 0;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.7;
-  color: var(--text-primary);
-}
-
-.savings-warn strong {
-  color: #c62828;
-  font-weight: 800;
-}
-
-.savings-buy {
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-primary);
-}
-
-.savings-buy a {
-  color: var(--accent);
-  font-weight: 800;
-}
-
-.savings-shot {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  margin-top: 12px;
-  border-radius: 12px;
 }
 
 .ratio-chip {

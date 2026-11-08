@@ -19,7 +19,6 @@ const steps = [
   { label: '创建 API_KEY（电脑）', hint: '在电脑上打开百炼平台，创建一个 API Key。' },
   { label: '填入网站', hint: '把 API Key 和 API Host 填到本站「百炼 Key」页。' },
   { label: '注意事项（重要）', hint: '免费额度将尽时不要操作。优惠券抵扣的是付费额度。' },
-  { label: '如何多拿10块钱', hint: '开启 50 节省计划，并在 5 分钟内购买 25 元节省计划。' },
 ]
 
 const activeStep = ref(0)
@@ -387,42 +386,6 @@ function selectCarouselItem(index) {
       </div>
     </section>
 
-    <section v-show="activeStep === 4" class="login-guide-step login-guide-earn login-tutorial__panel">
-      <p class="login-guide-step__title"><span class="login-guide__marker">5. 如何多拿 10 块钱</span></p>
-      <p class="login-guide-earn__warn">
-        按下面步骤操作，开启后5分钟内购买<br>
-        剩下最后25-30元余额再买<br>
-        <strong>千万不要只开不买！！！</strong><br>
-        <strong>千万不要只开不买！！！</strong><br>
-        <strong>千万不要只开不买！！！</strong>
-      </p>
-      <div class="login-guide-earn__row">
-        <img
-          class="login-guide-earn__shot"
-          src="/savings50-key.png"
-          alt="百炼 Key 页：在 50节省 一列点击未开启"
-        />
-        <p class="login-guide-earn__label"><span class="login-guide__marker">1. 先开启</span></p>
-      </div>
-      <p class="login-guide-step__desc">
-        请在
-        <a
-          class="login-guide__link"
-          href="https://university.aliyun.com/buycenter/?spm=5176.28623341.J_dE6iKTQZWCaqh5bpcaeTX.2.61d13180Oo9OhV"
-          target="_blank"
-          rel="noopener noreferrer"
-        >此处</a>
-        购买「大模型服务」中的【高校】入门型 AI 通用节省计划，点「立即购买」。
-      </p>
-      <div class="login-guide-earn__row">
-        <img
-          class="login-guide-earn__shot"
-          src="/savings50-buy.png"
-          alt="云工开物学生权益页：先点顶部学生权益，再在大模型服务里购买入门型 AI 通用节省计划"
-        />
-        <p class="login-guide-earn__label"><span class="login-guide__marker">2. 再购买</span></p>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -654,39 +617,6 @@ function selectCarouselItem(index) {
   margin-top: 72px;
 }
 
-.login-guide-step.login-guide-earn {
-  width: min(100%, 1120px);
-  max-width: 1120px;
-  min-width: 0;
-  justify-items: center;
-}
-
-.login-guide-earn .login-guide-step__title,
-.login-guide-earn .login-guide-step__desc,
-.login-guide-earn__warn {
-  width: min(100%, 640px);
-  max-width: 640px;
-  margin-inline: auto;
-}
-
-.login-guide-earn__row {
-  width: min(100%, 860px);
-  display: grid;
-  grid-template-columns: minmax(0, 640px) auto;
-  justify-content: center;
-  align-items: center;
-  gap: 24px;
-}
-
-.login-guide-earn__label {
-  margin: 0;
-  font-size: 24px;
-  line-height: 1.45;
-  color: var(--text-primary);
-  font-family: var(--font-cjk-serif);
-  white-space: nowrap;
-}
-
 .login-guide-step__title,
 .login-guide-step__desc {
   margin: 0;
@@ -706,30 +636,6 @@ function selectCarouselItem(index) {
   color: var(--text-secondary);
   font-weight: 400;
   font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
-}
-
-.login-guide-earn__warn {
-  margin: 0;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.7;
-  color: var(--text-primary);
-  font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
-}
-
-.login-guide-earn__warn strong {
-  color: #c62828;
-  font-weight: 800;
-}
-
-.login-guide-earn__shot {
-  display: block;
-  width: 100%;
-  max-width: 640px;
-  height: auto;
-  border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .login-guide__need-pc {
@@ -1224,12 +1130,6 @@ function selectCarouselItem(index) {
 
   .step-connector {
     width: 12px;
-  }
-
-  .login-guide-earn__row {
-    width: 100%;
-    grid-template-columns: 1fr;
-    justify-items: center;
   }
 
   .login-guide {
