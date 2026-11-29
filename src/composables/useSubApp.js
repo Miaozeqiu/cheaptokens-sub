@@ -30,7 +30,7 @@ const createProviderKeyForm = ref({
   remark: '',
   api_key: '',
   base_url: '',
-  ratio: 0.8,
+  ratio: 0.84,
 })
 
 const authToken = ref('')
@@ -510,7 +510,7 @@ async function createProviderKey() {
     createProviderKeyForm.value.remark = ''
     createProviderKeyForm.value.api_key = ''
     createProviderKeyForm.value.base_url = ''
-    createProviderKeyForm.value.ratio = 0.8
+    createProviderKeyForm.value.ratio = 0.84
     await fetchProviderKeys()
     return { ok: true, message: data.message || '创建成功' }
   } catch {

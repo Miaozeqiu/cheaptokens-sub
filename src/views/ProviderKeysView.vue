@@ -10,7 +10,7 @@ const showRatioDialog = ref(false)
 const showRemarkDialog = ref(false)
 const showDeleteDialog = ref(false)
 const editingKeyId = ref(null)
-const editingRatio = ref(0.8)
+const editingRatio = ref(0.84)
 const editingRemark = ref('')
 const deletingKeyId = ref(null)
 
@@ -65,7 +65,7 @@ function closeCreateDialog() {
 
 function openRatioEditor(record) {
   editingKeyId.value = record.id
-  editingRatio.value = Number(record.ratio || 0.8)
+  editingRatio.value = Number(record.ratio || 0.84)
   showRatioDialog.value = true
 }
 
@@ -320,13 +320,13 @@ onMounted(() => {
               v-model.number="app.createProviderKeyForm.value.ratio"
               type="number"
               min="0.01"
-              max="0.8"
+              max="0.84"
               step="0.01"
             />
           </label>
 
           <p class="hint-text">当前设置：{{ app.formatRatio(app.createProviderKeyForm.value.ratio) }}</p>
-          <p class="hint-text">倍率范围 0.01 - 0.80，较低倍率会提高调度优先级。实际收益=300x倍率x抽成</p>
+          <p class="hint-text">倍率范围 0.01 - 0.84，较低倍率会提高调度优先级。实际收益=300x倍率x抽成</p>
 
           </form>
         </div>
@@ -361,13 +361,13 @@ onMounted(() => {
               v-model.number="editingRatio"
               type="number"
               min="0.01"
-              max="0.8"
+              max="0.84"
               step="0.01"
             />
           </label>
 
           <p class="hint-text">当前设置：{{ app.formatRatio(editingRatio) }}</p>
-          <p class="hint-text">倍率范围 0.01 - 0.80，较低倍率会提高调度优先级。实际收益=300x倍率x抽成</p>
+          <p class="hint-text">倍率范围 0.01 - 0.84，较低倍率会提高调度优先级。实际收益=300x倍率x抽成</p>
 
           </form>
         </div>
