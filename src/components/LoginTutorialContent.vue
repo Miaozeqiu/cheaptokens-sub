@@ -19,6 +19,7 @@ const steps = [
   { label: '创建 API_KEY（电脑）', hint: '在电脑上打开百炼平台，创建一个 API Key。' },
   { label: '填入网站', hint: '把 API Key 和 API Host 填到本站「百炼 Key」页。' },
   { label: '注意事项（重要）', hint: '免费额度将尽时不要操作。优惠券抵扣的是付费额度。' },
+  { label: '如何多拿 5 块钱', hint: '直接购买入门型 AI 通用节省计划即可多拿 5 块钱。' },
 ]
 
 const activeStep = ref(0)
@@ -386,10 +387,40 @@ function selectCarouselItem(index) {
       </div>
     </section>
 
+    <section v-show="activeStep === 4" class="login-guide-step login-tutorial__panel">
+      <p class="login-guide-step__title"><span class="login-guide__marker">5. 如何多拿 5 块钱</span></p>
+      <p class="login-guide-step__desc">
+        直接购买【高校】入门型 AI 通用节省计划，即可多拿 5 块钱。
+        <strong>只需完成购买，无需额外操作。</strong>
+      </p>
+      <p class="login-guide-step__desc">
+        打开
+        <a
+          class="login-guide__link"
+          href="https://university.aliyun.com/buycenter/?spm=5176.28623341.J_dE6iKTQZWCaqh5bpcaeTX.2.61d13180Oo9OhV"
+          target="_blank"
+          rel="noopener noreferrer"
+        >阿里云学生权益购买页</a>，在「大模型服务」中找到【高校】入门型 AI 通用节省计划，点击「立即购买」。
+      </p>
+      <img
+        class="login-guide-purchase__image"
+        src="/aliyun-savings-plan-purchase.png"
+        alt="阿里云学生权益页：在大模型服务中购买入门型 AI 通用节省计划"
+      />
+    </section>
+
   </div>
 </template>
 
 <style scoped>
+.login-guide-purchase__image {
+  display: block;
+  width: min(100%, 960px);
+  height: auto;
+  margin: 20px auto 0;
+  border-radius: 12px;
+}
+
 .login-tutorial {
   width: 100%;
   max-width: 100%;
