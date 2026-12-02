@@ -1,0 +1,33 @@
+[Unit]
+Description=Cheaptokens sub-account GitHub webhook and deploy worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ct-sub-deploy
+Group=ct-sub-deploy
+EnvironmentFile=/etc/cheaptokens-sub/webhook.env
+Environment=HOME=/var/lib/cheaptokens-sub
+Environment=NODE_OPTIONS=--max-old-space-size=384
+WorkingDirectory=/var/lib/cheaptokens-sub
+ExecStart=/usr/bin/python3 /usr/local/lib/cheaptokens-sub/webhook.py
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cheaptokens-sub /var/www/cheaptokens-sub
+SyslogIdentifier=cheaptokens-sub-deploy
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=150
+MemoryMax=650M
+CPUQuota=80%
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target
