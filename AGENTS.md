@@ -13,41 +13,26 @@
 
 ## 自动部署
 
-- 仓库：`Miaozeqiu/cheaptokens-sub`；仅 `main` 分支的 push 触发。
-- 源站：`154.201.86.146`，Ubuntu + Nginx；外层经过 Cloudflare。
-- Nginx 配置：`/etc/nginx/sites-available/jmm`，模板在 `ops/nginx-jmm.conf`。
-- Webhook：`https://jmm.submarinedrivers.top/_hooks/cheaptokens-sub`。
-- 接收服务：`cheaptokens-sub-webhook.service`，仅监听 `127.0.0.1:9099`。
-- GitHub 通知必须通过 HMAC SHA-256 签名和仓库、分支校验；请求只负责持久化排队，单个 worker 串行部署。重复 delivery 不再构建。
-- 部署用户 `ct-sub-deploy` 使用仅限本仓库的只读 deploy key，源码在 `/var/lib/cheaptokens-sub/repo`。
-- Node 22 安装于 `/opt/cheaptokens-sub/node`，不依赖交互式 shell 或 root 的 npm。
-- 每次部署拉取最新 `origin/main`，执行 `npm ci`、`npm run build`，成功后原子切换 `/var/www/cheaptokens-sub/current`。构建失败不切换线上版本。
-- 发布目录 `/var/www/cheaptokens-sub/releases` 保留最近 5 个版本，`previous` 指向前一个版本。
-- 线上版本可查看 `/deployment.json`，包含 revision、触发 SHA 和 UTC 部署时间。
-- 密钥位于服务器 `/etc/cheaptokens-sub/webhook.env`，禁止写入仓库、AGENTS.md、日志或回复。
-- `ops/` 是受控安装模板；仓库 push 不会自动替换 root 所有的 webhook 程序或 systemd/Nginx 配置。修改这些文件时，需经 SSH 安装到 `/usr/local/lib/cheaptokens-sub/` 及对应配置位置，并验证后重启服务。
+- 仓库：`Miaozeqiu/cheaptokens-sub`；生产分支为 `main`。
+- Cloudflare Pages 项目：`cheaptokens-sub`，默认域名 `https://cheaptokens-sub.pages.dev`，自定义域名 `https://jmm.submarinedrivers.top`。
+- HTML、JS/CSS、图片和字体等构建产物整体托管在 Pages，资源使用同源相对路径。
+- 使用 Pages 原生 GitHub 集成，`main` push 后自动构建发布；其他分支用于预览。
+- 构建命令：`npm run build:pages`，输出目录：`dist`，仓库根目录构建，Node 22（`.node-version`）。
+- `.github/workflows/build.yml` 仅运行构建检查并保存产物；不通过 SSH 向旧服务器上传。
+- 默认 API 仍是 `https://api.cheaptokens.shop`。正式域名已在后端跨域配置中使用；预览域名若被拒绝，先核对精确 Origin，不要放宽到通配符。
+- `/deployment.json` 包含完整 revision、分支、UTC 构建时间和构建来源，Pages 环境还记录部署 URL。`scripts/write-deployment.mjs` 负责生成。
+- `public/_headers` 设置 HTML/普通资源重新验证、Vite 哈希资源长期缓存、版本信息不缓存。Cloudflare 域的浏览器 TTL 或规则也可能覆盖部分资源缓存头，排查时同时核对。
+- 不添加根目录 `404.html`，以保留 Pages 的 Vue history 路由回退。`public/assets/404.html` 只用于缺失静态资源返回 404。
+- 禁止在构建产物、仓库、日志或回复中写入服务器和 Webhook 密钥。
 
-## 排查、手动部署与回滚
+## 旧源站与回滚
 
-```sh
-ssh root@154.201.86.146
-systemctl status cheaptokens-sub-webhook --no-pager
-journalctl -u cheaptokens-sub-webhook -n 100 --no-pager
-curl -fsS http://127.0.0.1:9099/health
-sudo -u ct-sub-deploy /usr/local/lib/cheaptokens-sub/deploy.sh
-cat /var/www/cheaptokens-sub/current/deployment.json
-```
-
-手动部署只应用远端 main，不会发布本机尚未提交的修改。GitHub webhook 的 Recent Deliveries 可查看通知状态；202 表示已排队，构建结果以服务器日志及线上 revision 为准。
-
-回滚：确认 `previous` 指向要恢复的版本，然后以部署用户创建临时符号链接并用 `mv -Tf` 替换 `current`；无需重启 Nginx。修复 main 后重新推送，避免随后通知再次发布有问题的提交。
-例如，确认版本后执行：
-
-```sh
-readlink -f /var/www/cheaptokens-sub/previous
-sudo -u ct-sub-deploy sh -c 'cd /var/www/cheaptokens-sub && ln -s "$(readlink -f previous)" .rollback-next && mv -Tf .rollback-next current'
-```
-
-初次迁移前的原站点保留在 `/var/www/jmm`，原 Nginx 配置及备份存放在 `/var/backups/cheaptokens-sub-*`。
+- 旧源站 `154.201.86.146` 的文件保留用于回退，正式发布不再依赖该机器。
+- 旧 Webhook `https://jmm.submarinedrivers.top/_hooks/cheaptokens-sub` 和 `cheaptokens-sub-webhook.service` 在 Pages 切换验证成功后停用。
+- 旧 Nginx 配置：`/etc/nginx/sites-available/jmm`；发布目录 `/var/www/cheaptokens-sub/releases`，当前软链 `/var/www/cheaptokens-sub/current`。
+- `ops/` 保留为旧部署模板，不是 Pages 的生产部署入口；修改它们仍须执行上文的部署脚本和 Webhook 检查。
+- 首选使用 Pages 的成功生产部署回滚；需要恢复旧源站时，先确认旧发布版本，再将 DNS 恢复为原先代理的 A 记录 `154.201.86.146`，必要时重新启用旧 Webhook。不要在未确认版本时切换 DNS。
+- 旧只读 deploy key、源码 `/var/lib/cheaptokens-sub/repo`、受控程序 `/usr/local/lib/cheaptokens-sub/` 和密钥文件 `/etc/cheaptokens-sub/webhook.env` 暂不删除。
+- 初次部署前文件位于 `/var/www/jmm`，备份位于 `/var/backups/cheaptokens-sub-*`。
 
 不要因部署子账户站点而修改同机 `cheaptokens.vip`、`wk.anqingyou.cn` 的配置或文件，也不要重启后端、修改模型与价格。

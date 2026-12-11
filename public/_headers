@@ -1,0 +1,12 @@
+# Revalidate HTML and unhashed public resources after each deployment.
+/*
+  Cache-Control: no-cache
+
+# Vite content-hashed bundles can stay in the browser cache.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/deployment.json
+  ! Cache-Control
+  Cache-Control: no-store
