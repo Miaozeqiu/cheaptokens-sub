@@ -28,7 +28,7 @@
 ## 旧源站与回滚
 
 - 旧源站 `154.201.86.146` 的文件保留用于回退，正式发布不再依赖该机器。
-- 旧 Webhook `https://jmm.submarinedrivers.top/_hooks/cheaptokens-sub` 和 `cheaptokens-sub-webhook.service` 在 Pages 切换验证成功后停用。
+- 2026-12-11 已完成 Pages 切换。GitHub 旧 Webhook `719628939`（`https://jmm.submarinedrivers.top/_hooks/cheaptokens-sub`）已停用，`cheaptokens-sub-webhook.service` 已停止并禁用；同机 Nginx 和其他站点继续运行。
 - 旧 Nginx 配置：`/etc/nginx/sites-available/jmm`；发布目录 `/var/www/cheaptokens-sub/releases`，当前软链 `/var/www/cheaptokens-sub/current`。
 - `ops/` 保留为旧部署模板，不是 Pages 的生产部署入口；修改它们仍须执行上文的部署脚本和 Webhook 检查。
 - 首选使用 Pages 的成功生产部署回滚；需要恢复旧源站时，先确认旧发布版本，再将 DNS 恢复为原先代理的 A 记录 `154.201.86.146`，必要时重新启用旧 Webhook。不要在未确认版本时切换 DNS。
