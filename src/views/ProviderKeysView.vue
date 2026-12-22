@@ -1,9 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import ProviderKeyCreateView from './ProviderKeyCreateView.vue'
 import { showToast } from '../composables/useToast'
 import { useSubApp } from '../composables/useSubApp'
 
 const app = useSubApp()
+const router = useRouter()
 
 const showCreateDialog = ref(false)
 const showRatioDialog = ref(false)
@@ -53,14 +56,16 @@ function formatTableTime(value) {
   return text.replace(/:\d{2}$/, '')
 }
 
-function openCreateDialog() {
-  setNotice('', 'info')
-  showCreateDialog.value = true
+function openCreate() {
+  if (window.matchMedia('(min-width: 800px)').matches) {
+    showCreateDialog.value = true
+  } else {
+    router.push({ name: 'sub-provider-keys-new' })
+  }
 }
 
 function closeCreateDialog() {
-  if (app.providerKeyLoading.value) return
-  showCreateDialog.value = false
+  if (!app.providerKeyLoading.value) showCreateDialog.value = false
 }
 
 function openRatioEditor(record) {
@@ -96,16 +101,6 @@ function closeDeleteDialog() {
   if (app.providerKeyLoading.value) return
   showDeleteDialog.value = false
   deletingKeyId.value = null
-}
-
-async function handleCreate() {
-  const result = await app.createProviderKey()
-  if (result.ok) {
-    setNotice(result.message || '创建成功', 'success')
-    closeCreateDialog()
-  } else {
-    setNotice(result.message || '创建失败', 'error')
-  }
 }
 
 async function handleDelete() {
@@ -201,7 +196,7 @@ onMounted(() => {
             <button type="button" class="secondary-button" :disabled="app.providerKeyLoading.value" @click="reloadList">
               刷新
             </button>
-            <button type="button" class="primary-button" @click="openCreateDialog">
+            <button type="button" class="primary-button" @click="openCreate">
               添加
             </button>
           </div>
@@ -234,6 +229,7 @@ onMounted(() => {
                     <button type="button" class="text-link-button" @click="openRemarkEditor(record)">
                       {{ record.remark || '添加备注' }}
                     </button>
+                    <small v-if="record.proxy_ip" class="proxy-address">专用代理 · {{ record.proxy_ip }}</small>
                   </td>
                   <td>
                     <span class="pill status-pill" :class="statusChipClass(record.status)">
@@ -265,71 +261,7 @@ onMounted(() => {
 
     <Transition name="provider-dialog">
       <div v-if="showCreateDialog" class="dialog-overlay" @mousedown.self="closeCreateDialog">
-        <div class="dialog-card">
-          <div class="dialog-header">
-            <div class="provider-dialog-header-actions">
-              <button type="button" class="dialog-close-icon" :disabled="app.providerKeyLoading.value" @click="closeCreateDialog">
-                <svg viewBox="0 0 1024 1024" aria-hidden="true">
-                  <path d="M566.98 521.1 856.88 231.19c14.64-14.63 14.64-38.76 0-53.39l-1.58-1.58c-14.63-14.64-38.76-14.64-53.39 0L512 466.52 222.09 176.21c-14.63-14.64-38.76-14.64-53.39 0l-1.58 1.58c-15.03 14.63-15.03 38.76 0 53.39l289.91 289.91L167.12 811c-14.64 14.63-14.64 38.76 0 53.39l1.58 1.58c14.63 14.63 38.76 14.63 53.39 0L512 576.07l289.91 289.91c14.63 14.63 38.76 14.63 53.39 0l1.58-1.58c14.64-14.63 14.64-38.76 0-53.39L566.98 521.1z" fill="currentColor" />
-                </svg>
-              </button>
-              <button
-                type="submit"
-                form="provider-create-form"
-                class="primary-button provider-dialog-submit"
-                :disabled="app.providerKeyLoading.value"
-              >
-                {{ app.providerKeyLoading.value ? '创建中...' : '创建' }}
-              </button>
-            </div>
-          </div>
-
-          <form id="provider-create-form" class="form-grid provider-dialog-form" @submit.prevent="handleCreate">
-          <label>
-            <span>备注</span>
-            <input
-              v-model.trim="app.createProviderKeyForm.value.remark"
-              type="text"
-              maxlength="80"
-              placeholder="我自己的key"
-            />
-          </label>
-
-          <label>
-            <span>阿里云百炼 API Key</span>
-            <input
-              v-model.trim="app.createProviderKeyForm.value.api_key"
-              type="password"
-              placeholder="sk-ws-***"
-            />
-          </label>
-
-          <label>
-            <span>API Host</span>
-            <input
-              v-model.trim="app.createProviderKeyForm.value.base_url"
-              type="text"
-              placeholder="***.maas.aliyuncs.com"
-            />
-            <span class="hint-text">示例：ws-mhshv8llftydyjpf.cn-beijing.maas.aliyuncs.com（无需填写 https://，提交时自动补全）</span>
-          </label>
-
-          <label>
-            <span>收益倍率</span>
-            <input
-              v-model.number="app.createProviderKeyForm.value.ratio"
-              type="number"
-              min="0.01"
-              max="0.84"
-              step="0.01"
-            />
-          </label>
-
-          <p class="hint-text">当前设置：{{ app.formatRatio(app.createProviderKeyForm.value.ratio) }}</p>
-          <p class="hint-text">倍率范围 0.01 - 0.84，较低倍率会提高调度优先级。实际收益=300x倍率x抽成</p>
-
-          </form>
-        </div>
+        <ProviderKeyCreateView dialog @close="closeCreateDialog" @created="reloadList" />
       </div>
     </Transition>
 
@@ -665,6 +597,13 @@ onMounted(() => {
 .time-text {
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.proxy-address {
+  color: var(--text-secondary);
+  font-size: 12px;
+  display: block;
+  margin-top: 4px;
 }
 
 .row-actions {

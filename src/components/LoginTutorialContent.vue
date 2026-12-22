@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useSubApp } from '../composables/useSubApp'
 
 const activeCarouselIndex = ref(0)
 
@@ -17,12 +18,42 @@ const carouselImages = [
 const steps = [
   { label: '领取学生优惠券', hint: '打开阿里云活动页，领取学生 300 元优惠券。' },
   { label: '创建 API_KEY（电脑）', hint: '在电脑上打开百炼平台，创建一个 API Key。' },
+  { label: '领取一台免费服务器', hint: '使用专用代理前，请先联系上级。' },
   { label: '填入网站', hint: '把 API Key 和 API Host 填到本站「百炼 Key」页。' },
   { label: '注意事项（重要）', hint: '免费额度将尽时不要操作。优惠券抵扣的是付费额度。' },
   { label: '如何多拿 5 块钱', hint: '直接购买入门型 AI 通用节省计划即可多拿 5 块钱。' },
 ]
 
 const activeStep = ref(0)
+const { isAuthenticated, parentContact, fetchParentContact, fetchParentContactImage } = useSubApp()
+const contactStatus = ref('idle')
+const contactImage = ref('')
+const imageError = ref(false)
+const imageController = new AbortController()
+
+async function loadContact() {
+  if (!isAuthenticated.value || contactStatus.value === 'loading') return
+  contactStatus.value = 'loading'
+  const result = await fetchParentContact()
+  if (!result.ok) {
+    contactStatus.value = 'error'
+    return
+  }
+  contactStatus.value = 'ready'
+  const path = parentContact.value.wechat_image_proxy_path
+  if (!path || imageController.signal.aborted) return
+  try {
+    const image = await fetchParentContactImage(path, imageController.signal)
+    if (!imageController.signal.aborted) contactImage.value = URL.createObjectURL(image)
+  } catch {
+    imageError.value = true
+  }
+}
+
+onBeforeUnmount(() => {
+  imageController.abort()
+  if (contactImage.value) URL.revokeObjectURL(contactImage.value)
+})
 
 const quotaSceneRef = ref(null)
 const freePinRef = ref(null)
@@ -38,7 +69,8 @@ const debtWireEnds = ref(null)
 function selectStep(index) {
   if (index < 0 || index >= steps.length) return
   activeStep.value = index
-  if (index === 3) {
+  if (index === 2 && contactStatus.value === 'idle') loadContact()
+  if (index === 4) {
     nextTick(() => {
       updateQuotaWires()
       window.requestAnimationFrame(updateQuotaWires)
@@ -148,6 +180,8 @@ function selectCarouselItem(index) {
           type="button"
           class="step"
           :class="{ completed: index < activeStep, active: index === activeStep }"
+          :aria-label="(index + 1) + '. ' + step.label"
+          :aria-current="index === activeStep ? 'step' : undefined"
           @click="selectStep(index)"
         >
           <span class="step-indicator">
@@ -163,6 +197,10 @@ function selectCarouselItem(index) {
         <div v-if="index < steps.length - 1" class="step-connector" :class="{ completed: index < activeStep }"></div>
       </template>
     </div>
+    <p class="tutorial-stepper-status" aria-live="polite">
+      <strong>步骤 {{ activeStep + 1 }} / {{ steps.length }} · {{ steps[activeStep].label }}</strong>
+      <span>{{ steps[activeStep].hint }}</span>
+    </p>
     <div v-show="activeStep === 0" class="login-tutorial__panel">
     <div class="login-guide">
       <img
@@ -234,10 +272,65 @@ function selectCarouselItem(index) {
     </div>
     </div>
 
-    <div v-show="activeStep === 2" class="login-tutorial__panel">
+    <section v-show="activeStep === 2" class="login-guide-step login-tutorial__panel server-guide">
+      <h3 class="login-guide-step__title"><span class="login-guide__marker">3. 领取一台免费服务器</span></h3>
+      <aside class="contact-notice" aria-labelledby="contact-notice-title">
+        <h4 id="contact-notice-title">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="currentColor" />
+            <path d="M12 6.5v6.2M12 17v.1" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+          领取前请先联系上级
+        </h4>
+        <p>服务器配置较为复杂，请联系上级协助操作。请勿向他人发送密码。</p>
+        <div class="tutorial-contact login-guide-step__desc" aria-live="polite">
+          <template v-if="!isAuthenticated">登录后可查看上级联系方式。</template>
+          <template v-else-if="contactStatus === 'loading'">正在加载上级联系方式…</template>
+          <template v-else-if="contactStatus === 'error'">
+            联系方式加载失败，<button type="button" class="login-guide__link" @click="loadContact">重新加载</button>
+          </template>
+          <template v-else-if="contactStatus === 'ready'">
+            <p v-if="parentContact.wechat_account">上级微信号 <strong>{{ parentContact.wechat_account }}</strong></p>
+            <a v-if="parentContact.qq_group_url" class="login-guide__link" :href="parentContact.qq_group_url"
+              target="_blank" rel="noopener noreferrer">加入上级的 QQ 群</a>
+            <RouterLink v-if="imageError" class="login-guide__link" to="/app/me/contact">查看上级微信图片</RouterLink>
+            <img v-else-if="contactImage" :src="contactImage" alt="上级微信图片" @error="imageError = true" />
+            <template v-if="!parentContact.wechat_account && !parentContact.qq_group_url && !parentContact.wechat_image_proxy_path">
+              上级暂未设置联系方式。
+            </template>
+          </template>
+        </div>
+      </aside>
+      <p class="login-guide-step__desc">如果不使用专用代理，可以直接进入第 4 步。</p>
+      <ol class="server-instructions">
+        <li>
+          <strong>系统镜像请选择 <span class="ubuntu-image"><img src="/ubuntu.png" width="20" height="20" alt="" />Ubuntu</span></strong>
+          <p>前往<a class="login-guide__link" href="https://free.aliyun.com/" target="_blank" rel="noopener noreferrer">阿里云免费试用中心</a>，确认试用资格和免费额度后，按页面提示创建服务器。</p>
+        </li>
+        <li>
+          <strong>复制公网 IPv4 地址</strong>
+          <p>打开服务器详情页，复制左上角服务器名称旁的公网 IPv4 地址。请勿填写私有 IP。</p>
+          <a class="console-image console-image--ip" href="/aliyun-server-console.png" target="_blank" rel="noopener noreferrer">
+            <img loading="lazy" src="/aliyun-server-console.png" alt="查看完整示意图，左上角蓝框标出公网 IPv4 地址" />
+          </a>
+        </li>
+        <li>
+          <strong>设置 SSH 登录密码</strong>
+          <p>在右上角点击「更多操作」→「重置密码」，为登录账号设置新密码。下一步在「专用代理」中填写公网 IP、SSH 账号和新密码。</p>
+          <a class="console-image console-image--password" href="/aliyun-server-console.png" target="_blank" rel="noopener noreferrer">
+            <img loading="lazy" src="/aliyun-server-console.png" alt="查看完整示意图，右上角更多操作菜单中选择重置密码" />
+          </a>
+        </li>
+      </ol>
+      <a class="console-image console-image--overview" href="/aliyun-server-console.png" target="_blank" rel="noopener noreferrer">
+        <img loading="lazy" src="/aliyun-server-console.png" alt="阿里云服务器控制台示意图，左上角复制公网 IPv4，右上角打开更多操作并选择重置密码。点击放大" />
+      </a>
+    </section>
+
+    <div v-show="activeStep === 3" class="login-tutorial__panel">
     <div class="login-guide-step">
-      <p class="login-guide-step__title"><span class="login-guide__marker">3. 将API_KEY 与 API_HOST填入网站</span></p>
-      <p class="login-guide-step__desc">打开本站「百炼 Key」页，把阿里云创建好的 API Key 和 API Host 填进去。网站会将你的 tokens 通过 API 调用的方式，分享给有需要的人。</p>
+      <p class="login-guide-step__title"><span class="login-guide__marker">4. 将 API Key 和 API Host 填入网站</span></p>
+      <p class="login-guide-step__desc">打开本站「百炼 Key」页，把阿里云创建好的 API Key 和 API Host 填进去。使用专用代理时，再填写服务器公网 IP、SSH 账号和密码。网站会将你的 tokens 通过 API 调用的方式，分享给有需要的人。</p>
     </div>
 
     <div class="login-guide-pair">
@@ -260,13 +353,13 @@ function selectCarouselItem(index) {
     </div>
 
     <section
-      v-show="activeStep === 3"
+      v-show="activeStep === 4"
       class="login-guide-quota login-tutorial__panel"
       aria-label="免费额度与欠款说明"
     >
       <div class="login-guide-quota__divider" aria-hidden="true" />
       <h3 class="login-guide-quota__title">
-        <span class="login-guide__marker">关于免费额度、付费额度与欠款</span>
+        <span class="login-guide__marker">5. 关于免费额度、付费额度与欠款</span>
       </h3>
       <p class="login-guide-quota__lead">
         <span>添加 KEY 后不用管任何短信、任何事</span>
@@ -387,8 +480,8 @@ function selectCarouselItem(index) {
       </div>
     </section>
 
-    <section v-show="activeStep === 4" class="login-guide-step login-tutorial__panel">
-      <p class="login-guide-step__title"><span class="login-guide__marker">5. 如何多拿 5 块钱</span></p>
+    <section v-show="activeStep === 5" class="login-guide-step login-tutorial__panel">
+      <p class="login-guide-step__title"><span class="login-guide__marker">6. 如何多拿 5 块钱</span></p>
       <p class="login-guide-step__desc">
         直接购买【高校】入门型 AI 通用节省计划，即可多拿 5 块钱。
         <strong>只需完成购买，无需额外操作。</strong>
@@ -561,10 +654,16 @@ function selectCarouselItem(index) {
   color: var(--stepper-active-text);
 }
 
-.step:hover .step-tooltip {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
+@media (hover: hover) and (pointer: fine) {
+  .step:hover .step-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.step:active {
+  transform: scale(0.97);
 }
 
 .step-connector {
@@ -605,6 +704,157 @@ function selectCarouselItem(index) {
 
 .login-guide--secondary {
   margin-top: 18px;
+}
+
+.login-guide-step.server-guide {
+  margin-top: 16px;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.contact-notice {
+  box-sizing: border-box;
+  width: min(100%, 660px);
+  padding: 14px 18px;
+  border: 1px solid #f5c591;
+  border-radius: 12px;
+  background: #fff6e9;
+  color: #79411c;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.contact-notice h4 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #ae4114;
+  margin: 0;
+  font-size: 17px;
+}
+
+.contact-notice > p {
+  margin: 4px 0 8px;
+}
+
+.contact-notice .login-guide__link {
+  color: #085dab;
+}
+
+.console-image {
+  display: none;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 3px 16px rgb(15 23 42 / 8%);
+  cursor: zoom-in;
+}
+
+.console-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  display: block;
+}
+
+.console-image--overview {
+  display: block;
+  width: min(100%, 960px);
+  aspect-ratio: 3.75;
+}
+
+@media (max-width: 760px) {
+  .console-image--overview {
+    display: none;
+  }
+
+  .server-instructions .console-image {
+    display: block;
+    width: min(100%, 440px);
+    aspect-ratio: 2.25;
+    margin-top: 10px;
+  }
+
+  .console-image img {
+    width: 250%;
+    max-width: none;
+    height: auto;
+  }
+
+  .console-image--password img {
+    margin-left: -150%;
+  }
+}
+
+.server-instructions {
+  box-sizing: border-box;
+  width: min(100%, 620px);
+  margin: 10px auto;
+  padding: 0 0 0 1.6em;
+  display: grid;
+  gap: 18px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.server-instructions li::marker {
+  color: #ae4819;
+  font-weight: 600;
+}
+
+.server-instructions p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.ubuntu-image {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  color: var(--text-primary);
+}
+
+.ubuntu-image img {
+  border-radius: 50%;
+}
+
+.tutorial-contact {
+  color: #67411f;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-contact p {
+  margin: 0;
+}
+
+.tutorial-contact strong {
+  color: #492708;
+  user-select: all;
+}
+
+.tutorial-contact a,
+.tutorial-contact img {
+  display: block;
+  margin: 8px auto 0;
+}
+
+.tutorial-contact img {
+  width: min(180px, 100%);
+  border-radius: 10px;
+}
+
+.tutorial-contact button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .login-guide-pair {
@@ -1145,23 +1395,90 @@ function selectCarouselItem(index) {
   font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
 }
 
+.tutorial-stepper-status {
+  display: none;
+}
+
+@media (min-width: 1101px) and (max-width: 1230px) {
+  .tutorial-stepper {
+    gap: 4px;
+    padding-inline: 0;
+  }
+
+  .step {
+    padding-inline: 5px;
+  }
+}
+
 @media (max-width: 1100px) {
   .tutorial-stepper {
-    justify-content: flex-start;
-    flex-wrap: nowrap;
-    overflow-x: auto;
     width: 100%;
+    justify-content: stretch;
+    overflow: visible;
+    gap: 0;
+    padding: 0 2px;
+    margin-bottom: 10px;
+  }
+
+  .step {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 2px;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .step-text,
+  .step-tooltip {
+    display: none;
+  }
+
+  .step-indicator {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .step-indicator svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .step-connector {
+    flex: 0 0 8px;
+    width: 8px;
+    align-self: center;
+  }
+
+  .tutorial-stepper-status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: min(100%, 1120px);
+    margin: 0 auto 20px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    text-align: center;
+    color: var(--text-secondary, #6b7280);
+    font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
+  }
+
+  .tutorial-stepper-status strong {
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.4;
+    color: hsl(19, 69.9%, 40.4%);
+  }
+
+  .tutorial-stepper-status span {
+    font-size: 13px;
+    line-height: 1.55;
   }
 }
 
 @media (max-width: 640px) {
-  .step-text {
-    display: none;
-  }
-
-  .step-connector {
-    width: 12px;
-  }
 
   .login-guide {
     grid-template-columns: 1fr;

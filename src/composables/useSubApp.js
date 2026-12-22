@@ -26,13 +26,6 @@ const resetPasswordForm = ref({
   confirmPassword: '',
 })
 
-const createProviderKeyForm = ref({
-  remark: '',
-  api_key: '',
-  base_url: '',
-  ratio: 0.84,
-})
-
 const authToken = ref('')
 const currentUser = ref(null)
 const sessionExpiresAt = ref('')
@@ -488,30 +481,30 @@ async function fetchProviderKeys() {
   }
 }
 
-async function createProviderKey() {
+async function createProviderKey(form, proxy = null) {
   providerKeyLoading.value = true
   try {
-    const form = createProviderKeyForm.value
     const baseUrl = String(form.base_url || '').trim()
     const normalizedBaseUrl = !baseUrl
       ? ''
       : /^https?:\/\//i.test(baseUrl)
         ? baseUrl
         : `https://${baseUrl}`
-    const response = await authFetch('/api/provider-keys', {
+    const payload = { ...form, base_url: normalizedBaseUrl }
+    if (proxy) payload.proxy = proxy
+    const response = await authFetch(proxy ? '/api/provider-keys/with-proxy' : '/api/provider-keys', {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, base_url: normalizedBaseUrl }),
+      body: JSON.stringify(payload),
     })
+    if (proxy && response.status === 404) {
+      return { ok: false, message: '当前服务暂不支持专用代理，未创建 Key' }
+    }
     const data = await response.json()
     if (!response.ok) {
       return { ok: false, message: data.message || '创建百炼 Key 失败' }
     }
-    createProviderKeyForm.value.remark = ''
-    createProviderKeyForm.value.api_key = ''
-    createProviderKeyForm.value.base_url = ''
-    createProviderKeyForm.value.ratio = 0.84
-    await fetchProviderKeys()
     return { ok: true, message: data.message || '创建成功' }
   } catch {
     return { ok: false, message: '创建百炼 Key 失败，请确认后端服务可用' }
@@ -699,6 +692,12 @@ async function fetchPayoutSettings() {
   }
 }
 
+async function fetchParentContactImage(path, signal) {
+  const response = await authFetch(path, { signal })
+  if (!response.ok) throw new Error('微信图片加载失败')
+  return response.blob()
+}
+
 async function fetchParentContact() {
   parentContactLoading.value = true
   try {
@@ -799,7 +798,6 @@ export function useSubApp() {
     loginForm,
     forgotPasswordForm,
     resetPasswordForm,
-    createProviderKeyForm,
     authToken,
     currentUser,
     sessionExpiresAt,
@@ -856,5 +854,6 @@ export function useSubApp() {
     updatePayoutSettings,
     uploadPayoutQRCode,
     fetchParentContact,
+    fetchParentContactImage,
   }
 }

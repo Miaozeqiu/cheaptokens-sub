@@ -3,6 +3,7 @@ import { useSubApp } from '../composables/useSubApp'
 import LoginView from '../views/LoginView.vue'
 import DashboardLayout from '../layouts/DashboardLayout.vue'
 import OverviewView from '../views/OverviewView.vue'
+import ProviderKeyCreateView from '../views/ProviderKeyCreateView.vue'
 import ProviderKeysView from '../views/ProviderKeysView.vue'
 import TutorialView from '../views/TutorialView.vue'
 import WalletBalanceView from '../views/WalletBalanceView.vue'
@@ -14,6 +15,11 @@ const { hasSession } = useSubApp()
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    ...(import.meta.env.DEV ? [{
+      path: '/preview/tutorial',
+      name: 'sub-tutorial-preview',
+      component: TutorialView,
+    }] : []),
     {
       path: '/',
       redirect: '/login',
@@ -35,6 +41,12 @@ const router = createRouter({
       name: 'sub-reset-password',
       component: LoginView,
       meta: { guestOnly: true, mode: 'reset-password' },
+    },
+    {
+      path: '/app/provider-keys/new',
+      name: 'sub-provider-keys-new',
+      component: ProviderKeyCreateView,
+      meta: { requiresAuth: true },
     },
     {
       path: '/app',
