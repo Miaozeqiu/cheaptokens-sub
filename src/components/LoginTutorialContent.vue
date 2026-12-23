@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import TutorialDemo from './TutorialDemo.vue'
+import TutorialText from './TutorialText.vue'
 import { useSubApp } from '../composables/useSubApp'
 import { tutorialSteps as steps } from './tutorialSteps'
 
@@ -9,6 +10,13 @@ const hasParent = computed(() => Boolean(currentUser.value?.parent_user_id))
 const current = ref(0)
 const selected = ref(0)
 const step = computed(() => steps[current.value])
+const showSupplement = ref(false)
+const help = computed(() => step.value.help)
+function toggleHelp(event) {
+  if (!event.target.isConnected) return
+  selected.value = 0
+  showSupplement.value = event.target.open
+}
 const demo = ref(null)
 const heading = ref(null)
 const dialog = ref(null)
@@ -46,6 +54,7 @@ onBeforeUnmount(() => {
 async function selectStep(index) {
   if (index < 0 || index >= steps.length || index === current.value) return
   current.value = index
+  showSupplement.value = false
   selected.value = 0
   if (index === 2 && contactStatus.value === 'idle') loadContact()
   await nextTick()
@@ -76,7 +85,7 @@ function enlarge(image) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4v-.2"/></svg>
           {{ isAuthenticated && !hasParent ? '领取前请确认试用资格及配置' : '领取前请先联系上级' }}
         </strong>
-        <p><template v-if="hasParent">请先和上级确认试用资格及配置。</template>请勿向他人发送 API Key 或密码。</p>
+        <p><template v-if="hasParent">确认试用资格和配置，</template>请勿发送密钥或密码。</p>
         <div v-if="!isAuthenticated || hasParent" class="contact-links" aria-live="polite">
           <template v-if="!isAuthenticated">登录后可查看上级联系方式。</template>
           <template v-else-if="contactStatus === 'loading'">正在加载上级联系方式…</template>
@@ -102,41 +111,39 @@ function enlarge(image) {
     <section :key="current" class="lesson" aria-labelledby="lesson-title">
       <div class="lesson-header">
         <h2 id="lesson-title" ref="heading" tabindex="-1">{{ step.title }}</h2>
-        <p v-if="step.intro" class="intro">{{ step.intro }}</p>
+        <p v-if="step.intro" class="intro"><TutorialText :text="step.intro" /></p>
         <a v-if="step.link" class="action" :href="step.link" target="_blank" rel="noopener noreferrer">
           {{ step.action }}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
         </a>
-        <RouterLink v-else-if="current === 3 && isAuthenticated" class="action" to="/app/provider-keys">
-          前往 Key 管理
+        <RouterLink v-else-if="step.route && isAuthenticated && !(current === 3 && currentUser?.provider_withdraw_only)" class="action" :to="step.route">
+          {{ step.action }}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </RouterLink>
       </div>
-      <div class="instructions">
-        <ol>
-          <li v-for="(item, index) in step.items" :key="item.scene" :class="{ selected: selected === index }">
+      <details class="instructions" @toggle="toggleHelp">
+        <summary>{{ help.question }}</summary>
+        <p><TutorialText :text="help.text" /></p>
+        <a v-if="help.link" :href="help.link" target="_blank" rel="noopener noreferrer">{{ help.action }} ↗</a>
+        <ol v-if="help.items[0].text">
+          <li v-for="(item, index) in help.items" :key="item.scene" :class="{ selected: selected === index }">
             <h3>
               <button :aria-pressed="selected === index" aria-controls="tutorial-demo" @click="demo.jump(index)">
                 {{ item.title }}
               </button>
             </h3>
-            <p v-if="item.ubuntu" class="ubuntu">系统镜像请选择 <img src="/ubuntu.png" width="17" height="17" alt="" /> Ubuntu</p>
-            <p>{{ item.text }}</p>
-            <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ item.action }} ↗</a>
-            <dl v-if="item.fields">
-              <template v-for="[label, value] in item.fields" :key="label">
-                <dt>{{ label }}</dt><dd>{{ value }}</dd>
-              </template>
-            </dl>
+            <p><TutorialText :text="item.text" /></p>
           </li>
         </ol>
-        <p v-if="step.note" class="note">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></svg>
-          {{ step.note }}
-        </p>
-      </div>
+        <dl v-if="help.fields">
+          <template v-for="[label, value] in help.fields" :key="label">
+            <dt>{{ label }}</dt><dd><TutorialText :text="value" /></dd>
+          </template>
+        </dl>
+        <p v-if="help.note"><TutorialText :text="help.note" /></p>
+      </details>
 
-      <TutorialDemo ref="demo" :items="step.items" :suspended="!!preview"
+      <TutorialDemo ref="demo" :key="showSupplement" :items="showSupplement ? help.items : step.items" :suspended="!!preview"
         @select="selected = $event" @preview="enlarge" />
     </section>
 
@@ -238,11 +245,23 @@ nav [aria-current]::after {
 .lesson-header, .instructions { min-width: 0; }
 .instructions { grid-area: 2 / 1; margin-top: 26px; }
 .player { grid-area: 1 / 2 / 4 / 3; }
-.intro, li p, dd { color: var(--muted); line-height: 1.75; text-wrap: pretty; }
-.intro { margin-top: 9px; }
-.action { margin-top: 9px; font-size: 14px; font-weight: 500; }
+.intro, .instructions { color: var(--muted); line-height: 1.75; text-wrap: pretty; }
+.intro { margin-top: 14px; }
 .action svg { width: 15px; }
-ol { list-style: none; padding: 0; }
+.action {
+  margin-top: 20px;
+  padding: 0 18px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: white;
+}
+.action:hover { background: var(--accent-hover); }
+.instructions { font-size: 13px; }
+.instructions summary { cursor: pointer; width: fit-content; }
+.instructions summary:hover { color: var(--text-primary); }
+.instructions > p { margin-top: 8px; line-height: 1.9; }
+ol { list-style: none; padding: 0; margin-top: 16px; }
 li { position: relative; padding-left: 25px; }
 li:not(:last-child) { padding-bottom: 22px; }
 li:not(:last-child)::before {
@@ -267,22 +286,12 @@ li::after {
 }
 .selected::after { background: var(--blue); box-shadow: 0 0 0 4px #dfebff; }
 li p { margin-top: 4px; }
-li a { display: inline-block; margin-top: 6px; position: relative; }
+.instructions a { display: inline-block; margin-top: 6px; }
 h3 button { display: block; text-align: left; font-weight: 600; }
 h3 button::after { content: ''; position: absolute; inset: -5px 0 10px; }
 h3 button:hover, .selected h3 { color: var(--blue); }
-.ubuntu { display: flex; align-items: center; gap: 5px; font-weight: 600; color: var(--text-primary); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: 13px; }
 dt { font-weight: 500; }
-.note {
-  margin-top: 24px;
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.note svg { margin-top: 3px; }
 footer {
   display: flex;
   align-items: center;
@@ -346,9 +355,6 @@ dialog::backdrop { background: rgb(14 21 33 / 74%); }
   .lesson > * { width: 100%; }
   .instructions { order: 1; margin-top: 0; }
   .player { max-width: 630px; align-self: center; }
-  .lesson-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-  .intro { order: 1; flex-basis: 100%; margin-top: 0; }
-  .action { margin: 0; }
   nav { margin: 14px 0 24px; }
   nav button { gap: 5px; font-size: 13px; }
   nav button span { width: 20px; height: 20px; font-size: 12px; }
@@ -366,10 +372,10 @@ dialog::backdrop { background: rgb(14 21 33 / 74%); }
   nav button { padding: 0; min-height: 40px; border-radius: 9px; }
   nav [aria-current] { background: var(--accent-soft); }
   nav [aria-current]::after { display: none; }
-  .contact { align-items: flex-start; flex-direction: column; padding: 14px; gap: 10px; }
+  .contact { padding: 14px; gap: 10px; }
   .contact-links { flex-direction: column; align-items: flex-start; }
-  .contact-image { width: 100px; }
-  .contact-image img { max-height: 110px; }
+  .contact-image { width: 72px; }
+  .contact-image img { max-height: 84px; }
 }
 @media (max-width: 365px) {
   nav button { font-size: 12px; gap: 3px; }

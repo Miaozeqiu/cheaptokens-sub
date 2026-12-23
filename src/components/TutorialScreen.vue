@@ -150,17 +150,11 @@ function typed(value, index) {
             </div>
           </div>
         </div>
-        <div class="panel trial result" :class="{ concealed: !phase }">
+        <div class="panel result" :class="{ concealed: !phase }">
           <h4>轻量应用服务器</h4>
-          <p>系统镜像</p>
-          <div class="line">
-            <span>Alibaba Cloud Linux</span>
-            <span class="line" data-hit="2" :class="{ chosen:phase >= 2 }"><img src="/ubuntu.png" alt=""/>Ubuntu</span>
-            <span>Debian</span>
-          </div>
           <p>套餐规格　 通用型　2 vCPU　1 GiB</p>
           <hr/>
-          <div class="actions">应付金额 <strong class="price">¥0.00</strong><span class="orange">立即试用</span></div>
+          <div class="actions">应付金额 <strong class="price" data-hit="2" :class="{ chosen: phase >= 2 }">¥0.00</strong><span class="orange">立即试用</span></div>
         </div>
       </template>
       <div v-if="scene === 'ip'" class="panel instance">
@@ -410,8 +404,6 @@ aside strong { background: #e6f0ff; padding: .85cqw 0; color: #195bd4; }
 .offer h4, .offer b { color: #162643; }
 .offer strong { color: #125fe6; display: block; font-size: 2.6cqw; margin: 2.3cqw 0; }
 .offer .plain { color: #145eee; }
-.trial .line span { padding: 1.1cqw; background: #f2f6ff; }
-.trial .line { margin-block: 1.3cqw; }
 .price, .offer .price { color: #ff6500; font-size: 3.2cqw; }
 .instance { width: 59cqw; padding: 2.6cqw; }
 .instance small, .success b { color: #00875f; font-weight: 500; margin-left: 1cqw; }

@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
       </button>
       <input type="range" aria-label="演示进度" :aria-valuetext="clip.item.title" min="0" :max="duration"
         step="50" :value="time" :style="{ '--progress': time / duration * 100 + '%' }" @input="seek" />
-      <span>{{ index + 1 }} / {{ items.length }}</span>
+      <span v-if="items.length > 1">{{ index + 1 }} / {{ items.length }}</span>
       <button @click="emit('preview', clip.item)">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4"/><path d="m4 19 6-6 3 3 4-5 4 5"/></svg>
         查看原图
