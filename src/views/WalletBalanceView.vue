@@ -1,16 +1,20 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { showToast } from '../composables/useToast'
 import { useSubApp } from '../composables/useSubApp'
 import WithdrawContactPrompt from '../components/WithdrawContactPrompt.vue'
 
 const DEFAULT_QQ_GROUP_URL = 'https://qm.qq.com/q/januXhbqfY'
 
+const props = defineProps({ showHistory: Boolean, refreshKey: Number })
+const emit = defineEmits(['submitted', 'view-history'])
 const app = useSubApp()
-const withdrawalPage = ref(1)
-const withdrawalPageSize = ref(10)
+const router = useRouter()
+const withdrawalPage = ref(null)
+const withdrawalPageSize = 20
 const showCreateDialog = ref(false)
-const showWithdrawalHistoryDialog = ref(false)
+const historyError = ref('')
 const showContactPrompt = ref(false)
 const createForm = reactive({
   amount: 0,
@@ -18,7 +22,7 @@ const createForm = reactive({
 })
 
 const withdrawalTotalPages = computed(() =>
-  Math.max(1, Math.ceil(Number(app.withdrawalTotal.value || 0) / Number(withdrawalPageSize.value || 10))),
+  Math.max(1, Math.ceil(Number(app.withdrawalTotal.value || 0) / withdrawalPageSize)),
 )
 
 const hasPaymentMethod = computed(() => {
@@ -57,6 +61,11 @@ function setMessage(text, type = 'info') {
 }
 
 function openCreateDialog() {
+  if (!hasPaymentMethod.value) {
+    setMessage('请先填写收款方式', 'info')
+    router.push({ name: 'sub-earnings', query: { section: 'payout-settings' } })
+    return
+  }
   createForm.amount = 0
   createForm.remark = ''
   setMessage('', 'info')
@@ -66,15 +75,6 @@ function openCreateDialog() {
 function closeCreateDialog() {
   if (app.withdrawalLoading.value) return
   showCreateDialog.value = false
-}
-
-function openWithdrawalHistoryDialog() {
-  showWithdrawalHistoryDialog.value = true
-}
-
-function closeWithdrawalHistoryDialog() {
-  if (app.withdrawalLoading.value) return
-  showWithdrawalHistoryDialog.value = false
 }
 
 function fillAllAmount() {
@@ -105,7 +105,10 @@ async function handleSubmit() {
   setMessage('', 'info')
   const result = await app.createWithdrawalRequest(amount, remark)
   if (result.ok) {
+    withdrawalPage.value = 1
+    historyError.value = ''
     showCreateDialog.value = false
+    emit('submitted')
     if (result.require_contact_main_for_withdraw) {
       showContactPrompt.value = true
       return
@@ -117,15 +120,29 @@ async function handleSubmit() {
 }
 
 async function handleWithdrawalPageChange(page) {
-  if (page < 1 || page > withdrawalTotalPages.value || page === withdrawalPage.value) return
+  if (page < 1 || page > withdrawalTotalPages.value) return
+  historyError.value = ''
+  const result = await app.fetchWithdrawalRequests(page, withdrawalPageSize)
+  if (!result.ok) {
+    historyError.value = result.message
+    return
+  }
   withdrawalPage.value = page
-  await app.fetchWithdrawalRequests(page, withdrawalPageSize.value)
 }
+
+watch(() => props.showHistory, visible => {
+  if (visible && !withdrawalPage.value && !app.withdrawalLoading.value) handleWithdrawalPageChange(1)
+}, { immediate: true })
+
+watch(() => props.refreshKey, () => {
+  app.fetchWallet()
+  if (props.showHistory && !app.withdrawalLoading.value) handleWithdrawalPageChange(withdrawalPage.value || 1)
+  else if (!props.showHistory) withdrawalPage.value = null
+})
 
 onMounted(async () => {
   await Promise.all([
     app.fetchWallet(),
-    app.fetchWithdrawalRequests(withdrawalPage.value, withdrawalPageSize.value),
     app.fetchPayoutSettings(),
     app.fetchParentContact(),
   ])
@@ -133,31 +150,38 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="wallet-balance-page">
-    <h2 class="wallet-title">钱包余额</h2>
-    <p class="wallet-line">
-      <span class="wallet-value">
-        {{ app.walletLoading.value ? '加载中...' : app.formatMoney(app.wallet.value?.balance) }}
-      </span>
-    </p>
-    <button
-      v-if="hasPaymentMethod"
-      type="button"
-      class="wallet-action"
-      @click="openCreateDialog"
-    >
-      提现
-    </button>
-    <RouterLink
-      v-else
-      to="/app/me/payout-settings"
-      class="payout-hint"
-    >
-      填写收款方式 ›
-    </RouterLink>
-    <button type="button" class="wallet-history" @click="openWithdrawalHistoryDialog">
-      记录
-    </button>
+  <section class="withdrawal-page">
+    <div class="wallet-summary">
+      <div>
+        <h2 class="wallet-title">钱包余额</h2>
+        <p class="wallet-value">
+          {{ app.walletLoading.value ? '加载中…' : app.formatMoney(app.wallet.value?.balance) }}
+        </p>
+      </div>
+      <div class="wallet-actions">
+        <button
+          type="button"
+          class="wallet-action"
+          :disabled="app.payoutSettingsLoading.value || app.walletLoading.value || app.withdrawalLoading.value"
+          @click="openCreateDialog"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 7V4a1 1 0 0 0-1.2-1L5 5.2A2.5 2.5 0 0 0 3 7.7V18a3 3 0 0 0 3 3h13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3.2"/>
+            <path d="M21 11.5h-4.5a2.5 2.5 0 0 0 0 5H21"/>
+            <circle cx="16.7" cy="14" r=".9" fill="currentColor" stroke="none"/>
+          </svg>
+          申请提现
+        </button>
+        <button type="button" class="history-link" @click="emit('view-history')">
+          提现记录
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
     <Transition name="wallet-dialog">
       <div v-if="showCreateDialog" class="dialog-overlay" @mousedown.self="closeCreateDialog">
         <div class="dialog-card">
@@ -198,71 +222,65 @@ onMounted(async () => {
       </div>
     </Transition>
 
-    <Transition name="wallet-dialog">
-      <div v-if="showWithdrawalHistoryDialog" class="dialog-overlay" @mousedown.self="closeWithdrawalHistoryDialog">
-        <div class="dialog-card dialog-card--wide">
-        <div class="dialog-header wallet-history-header">
-          <button type="button" class="dialog-close-icon" :disabled="app.withdrawalLoading.value" @click="closeWithdrawalHistoryDialog">
-            <svg viewBox="0 0 1024 1024" aria-hidden="true">
-              <path d="M566.97558594 521.09667969L856.8828125 231.18945312c14.63378906-14.63378906 14.63378906-38.75976563 0-53.39355468l-1.58203125-1.58203125c-14.63378906-14.63378906-38.75976563-14.63378906-53.39355469 0L512 466.51660156 222.09277344 176.21386719c-14.63378906-14.63378906-38.75976563-14.63378906-53.39355469 0l-1.58203125 1.58203125c-15.02929688 14.63378906-15.02929688 38.75976563 0 53.39355469l289.90722656 289.90722656L167.1171875 811.00390625c-14.63378906 14.63378906-14.63378906 38.75976563 0 53.39355469l1.58203125 1.58203125c14.63378906 14.63378906 38.75976563 14.63378906 53.39355469 0L512 576.07226563 801.90722656 865.97949219c14.63378906 14.63378906 38.75976563 14.63378906 53.39355469 0l1.58203125-1.58203125c14.63378906-14.63378906 14.63378906-38.75976563 0-53.39355469L566.97558594 521.09667969z" fill="currentColor"></path>
-            </svg>
-          </button>
-        </div>
+    <slot />
 
-        <div class="wallet-table-body">
-          <div v-if="app.withdrawalLoading.value && !app.withdrawalRequests.value.length" class="empty-state">
-            <h4>正在加载…</h4>
-          </div>
-          <div v-else-if="!app.withdrawalRequests.value.length" class="empty-state">
-            <h4>暂无提现记录</h4>
-            <p v-if="app.currentUser.value?.parent_user_id">提交后由直属上级审核，通过后余额转入上级钱包。</p>
-            <p v-else>提交后由平台审核，可在此查看进度。</p>
-          </div>
-          <div v-else class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>申请时间</th>
-                  <th>金额</th>
-                  <th>状态</th>
-                  <th>备注</th>
-                  <th>审批备注</th>
-                  <th>审批时间</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="record in app.withdrawalRequests.value" :key="record.id">
-                  <td class="time-text">{{ formatTableTime(record.created_at) }}</td>
-                  <td><strong class="amount-cell">{{ app.formatMoney(record.amount) }}</strong></td>
-                  <td>
-                    <span class="status-pill" :class="record.status">{{ statusText(record.status) }}</span>
-                  </td>
-                  <td class="muted-text">{{ record.remark || '--' }}</td>
-                  <td class="muted-text">{{ record.admin_remark || '--' }}</td>
-                  <td class="time-text">{{ record.reviewed_at ? formatTableTime(record.reviewed_at) : '--' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+    <template v-if="showHistory">
+      <div class="wallet-table-body">
+        <div v-if="historyError" class="empty-state" role="alert">
+          {{ historyError }}
+          <button class="text-link-button" @click="handleWithdrawalPageChange(withdrawalPage || 1)">重试</button>
         </div>
-
-          <footer v-if="app.withdrawalTotal.value > 0" class="wallet-history-foot">
-            <div class="wallet-history-meta">
-              <span class="muted-text">第 {{ withdrawalPage }} / {{ withdrawalTotalPages }} 页</span>
-              <span class="muted-text">共 {{ app.withdrawalTotal.value }} 条</span>
-            </div>
-            <div class="wallet-history-actions">
-              <button type="button" class="wallet-history-page-button" :disabled="withdrawalPage <= 1 || app.withdrawalLoading.value" @click="handleWithdrawalPageChange(withdrawalPage - 1)">上一页</button>
-              <button type="button" class="wallet-history-page-button" :disabled="withdrawalPage >= withdrawalTotalPages || app.withdrawalLoading.value" @click="handleWithdrawalPageChange(withdrawalPage + 1)">下一页</button>
-            </div>
-          </footer>
+        <div v-else-if="app.withdrawalLoading.value" class="empty-state">
+          <h4>正在加载…</h4>
+        </div>
+        <div v-else-if="!app.withdrawalRequests.value.length" class="empty-state">
+          <h4>暂无提现记录</h4>
+          <p v-if="app.currentUser.value?.parent_user_id">提交后由直属上级审核，通过后余额转入上级钱包。</p>
+          <p v-else>提交后由平台审核，可在此查看进度。</p>
+        </div>
+        <div v-else class="table-wrap">
+          <table aria-label="提现记录">
+            <thead>
+              <tr>
+                <th>申请时间</th>
+                <th>金额</th>
+                <th>状态</th>
+                <th>备注</th>
+                <th>审批备注</th>
+                <th>审批时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="record in app.withdrawalRequests.value" :key="record.id">
+                <td class="time-text">{{ formatTableTime(record.created_at) }}</td>
+                <td><strong class="amount-cell">{{ app.formatMoney(record.amount) }}</strong></td>
+                <td>
+                  <span class="status-pill" :class="record.status">{{ statusText(record.status) }}</span>
+                </td>
+                <td class="muted-text" data-label="备注">{{ record.remark || '--' }}</td>
+                <td class="muted-text" data-label="审批备注">{{ record.admin_remark || '--' }}</td>
+                <td class="time-text" data-label="审批时间">{{ record.reviewed_at ? formatTableTime(record.reviewed_at) : '--' }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
-    </Transition>
+
+      <footer v-if="withdrawalPage && !historyError && app.withdrawalTotal.value > 0" class="wallet-history-foot">
+        <div class="wallet-history-meta">
+          <span class="muted-text">第 {{ withdrawalPage }} / {{ withdrawalTotalPages }} 页</span>
+          <span class="muted-text">共 {{ app.withdrawalTotal.value }} 条</span>
+        </div>
+        <div class="wallet-history-actions">
+          <button type="button" class="wallet-history-page-button" :disabled="withdrawalPage <= 1 || app.withdrawalLoading.value" @click="handleWithdrawalPageChange(withdrawalPage - 1)">上一页</button>
+          <button type="button" class="wallet-history-page-button" :disabled="withdrawalPage >= withdrawalTotalPages || app.withdrawalLoading.value" @click="handleWithdrawalPageChange(withdrawalPage + 1)">下一页</button>
+        </div>
+      </footer>
+    </template>
 
     <WithdrawContactPrompt :open="showContactPrompt" @close="showContactPrompt = false" />
 
-    <Teleport to="body">
+    <div v-if="showHistory" class="wallet-contact">
       <a
         class="wallet-qq-entry"
         :href="qqGroupUrl"
@@ -282,22 +300,71 @@ onMounted(async () => {
           <path d="M323.27461 577.016v137.468s64.957 12.705 130.031 3.91V591.59c-41.225-2.262-85.688-7.304-130.031-14.574" fill="#EB1C26" />
           <path d="M788.09761 432.536s-121.98 40.387-283.743 41.539h-0.962c-161.497-1.147-283.328-41.401-283.744-41.539l-40.854 106.952c102.186 32.31 228.837 53.135 324.598 51.926l0.96-0.002c95.768 1.216 222.4-19.61 324.6-51.924l-40.855-106.952z" fill="#EB1C26" />
         </svg>
+        <span>加入 QQ 群</span>
       </a>
-    </Teleport>
-  </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.wallet-balance-page {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 14px;
-  width: 100%;
-  max-width: 1120px;
+.withdrawal-page {
+  max-width: 960px;
   margin: 0 auto;
-  min-height: calc(100vh - 160px);
-  text-align: center;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  font-variant-numeric: tabular-nums;
+}
+.wallet-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.wallet-actions {
+  display: grid;
+  gap: 4px;
+}
+.history-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.history-link:hover, .history-link:focus-visible { color: var(--accent); }
+.wallet-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: #206cea;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color .15s ease;
+}
+.wallet-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) {
+  .wallet-action:hover:not(:disabled) { background: #185dce; }
+}
+.wallet-action:active:not(:disabled) { background: #164fb0; }
+@media (max-width: 640px) {
+  .wallet-summary { padding: 18px 0; }
+  .history-link { min-height: 34px; }
+  .wallet-action { min-height: 44px; padding: 0 14px; }
 }
 
 .wallet-dialog-enter-active,
@@ -329,86 +396,13 @@ onMounted(async () => {
   color: var(--text-secondary);
 }
 
-.wallet-line {
-  margin: 0;
-  color: #475467;
-  font-size: 64px;
-  font-weight: 400;
-  line-height: 1.2;
-}
-
 .wallet-value {
-  font-size: 64px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: #475467;
-}
-
-.wallet-action {
-  min-width: 120px;
-  min-height: 36px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: #eaecf0;
-  color: #475467;
-  font-size: 13px;
-  font-weight: 400;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.wallet-action:hover {
-  background: #dfe3e8;
-  color: #344054;
-}
-
-.wallet-history {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.wallet-history:hover {
-  color: var(--text-primary);
-}
-
-.payout-hint {
-  justify-self: center;
-  margin: 0;
-  padding: 10px 16px;
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.6;
-  font-weight: 400;
-  color: hsl(19, 69.9%, 40.4%);
-  background: hsla(19, 69.9%, 40.4%, 0.1);
-  border-radius: 12px;
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-
-.payout-hint:hover {
-  background: hsla(19, 69.9%, 40.4%, 0.16);
-}
-
-.wallet-message {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-}
-
-.wallet-message.success {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-}
-
-.wallet-message.error {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  margin: 6px 0 0;
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .wallet-dialog-hint {
@@ -496,27 +490,34 @@ onMounted(async () => {
   box-shadow: none;
 }
 
-.dialog-card--wide {
-  width: min(100%, 980px);
+.wallet-table-body :is(.empty-state, .table-wrap) { border: 0; border-radius: 0; background: transparent; }
+.wallet-table-body table { min-width: 0; }
+.wallet-table-body :is(th,td) { padding: 14px 10px; border-right: 0; }
+.wallet-table-body :is(th,td):first-child { padding-left: 0; }
+.wallet-table-body :is(th,td):last-child { padding-right: 0; text-align: right; }
+.wallet-table-body td.muted-text { white-space: normal; overflow-wrap: anywhere; max-width: 180px; }
+@media (max-width: 920px) {
+  .wallet-table-body :is(table,tbody) { display: block; }
+  .wallet-table-body thead { display: none; }
+  .wallet-table-body tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+    border-bottom: 1px solid var(--border-color);
+    padding: 16px 0;
+  }
+  .wallet-table-body tr td { padding: 0; border: 0; white-space: normal; }
+  .wallet-table-body tr td[data-label] {
+    grid-column: 1/-1;
+    max-width: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+  .wallet-table-body [data-label]::before { content: attr(data-label); flex: none; }
 }
-
-.wallet-table-body {
-  max-height: min(60vh, 520px);
-  margin-top: 4px;
-  overflow: auto;
-}
-
-.wallet-table-body .table-wrap {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.wallet-history-header {
-  justify-content: flex-start;
-}
-
 .wallet-history-foot {
   display: flex;
   align-items: center;
@@ -627,5 +628,27 @@ onMounted(async () => {
 
 .wallet-qq-entry:active {
   transform: scale(0.96);
+}
+
+.wallet-qq-entry span { display: none; }
+@media (max-width: 1320px) {
+  .withdrawal-page { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .wallet-contact { display: flex; justify-content: flex-end; margin-top: 16px; }
+  .wallet-qq-entry {
+    position: static;
+    display: inline-flex;
+    gap: 6px;
+    width: auto;
+    height: 44px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+  .wallet-qq-entry:hover { color: var(--text-primary); box-shadow: none; transform: none; }
+  .wallet-qq-entry svg { width: 22px; height: 22px; }
+  .wallet-qq-entry span { display: inline; }
 }
 </style>

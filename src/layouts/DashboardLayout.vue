@@ -1,10 +1,11 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { memberLocation, memberSectionIndex, memberSections } from '../router/memberSections'
 import { useSubApp } from '../composables/useSubApp'
 
 const route = useRoute()
-useSubApp()
+const { currentUser } = useSubApp()
 const navCenterRef = ref(null)
 const indicatorStyle = ref({
   width: '0px',
@@ -12,15 +13,37 @@ const indicatorStyle = ref({
   opacity: 0,
 })
 
-const navigationItems = [
-  { key: 'wallet', label: '提现', path: '/app/wallet' },
-  { key: 'provider-keys', label: 'KEY', path: '/app/provider-keys' },
-  { key: 'tutorial', label: '教程', path: '/app/tutorial' },
-  { key: 'me', label: '我的', path: '/app/me' },
-]
+const navigationItems = computed(() => [
+  {
+    key: 'earnings', label: '收益', path: '/app/earnings',
+    icon: 'M3 4v16h18M6.5 14.5l4.5-5 4 3L21 5m-5 0h5v5',
+  },
+  {
+    key: 'provider-keys', label: 'KEY', desktopLabel: 'Key 管理', path: '/app/provider-keys',
+    icon: 'M16 8h.01 M21 8.5a6.5 6.5 0 0 1-8.5 6.2L10 17.2V20H7v2H2v-4l6.3-6.4A6.5 6.5 0 1 1 21 8.5Z',
+  },
+  {
+    key: 'members', label: '子账户', path: '/app/members',
+    icon: memberSections[0].icon,
+  },
+  {
+    key: 'tutorial', label: '教程', path: '/app/tutorial',
+    icon: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+  },
+  {
+    key: 'me', label: '我的', path: '/app/me',
+    icon: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+  },
+].filter(item => item.key !== 'members' || currentUser.value?.provider_invite_code))
+
+const activeSection = computed(() => memberSectionIndex(route))
 
 function isRouteActive(basePath) {
   return route.path === basePath || route.path.startsWith(`${basePath}/`)
+}
+
+function resetPageScroll() {
+  window.scrollTo({ top: 0, behavior: 'instant' })
 }
 
 function updateIndicator(target) {
@@ -51,22 +74,8 @@ function resetIndicatorToActive() {
   }
 }
 
-function handleNavMouseEnter(event) {
-  if (window.innerWidth <= 980) {
-    return
-  }
-  updateIndicator(event.currentTarget)
-}
-
-function handleNavMouseLeave() {
-  if (window.innerWidth <= 980) {
-    return
-  }
-  resetIndicatorToActive()
-}
-
 watch(
-  () => route.path,
+  [() => route.path, () => navigationItems.value.length],
   async () => {
     await nextTick()
     resetIndicatorToActive()
@@ -86,31 +95,55 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app-layout">
+    <aside class="sidebar">
+      <nav aria-label="主导航">
+        <div v-for="item in navigationItems" :key="item.key" class="nav-group" :class="{ account: item.key === 'me' }">
+          <RouterLink
+            :to="item.path"
+            class="side-link"
+            :class="{ active: isRouteActive(item.path) }"
+            :aria-current="item.key !== 'members' && isRouteActive(item.path) ? 'page' : 'false'"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="item.icon"/></svg>
+            <span>{{ item.desktopLabel || item.label }}</span>
+            <small v-if="item.key === 'me'">{{ currentUser?.name }}</small>
+          </RouterLink>
+          <div v-if="item.key === 'members' && isRouteActive(item.path)" class="member-links">
+            <RouterLink
+              v-for="(section, index) in memberSections"
+              :key="section.section"
+              :to="memberLocation(section)"
+              :aria-current="index === activeSection ? 'page' : 'false'"
+            >{{ section.label }}</RouterLink>
+          </div>
+        </div>
+      </nav>
+    </aside>
+
     <header class="top-navbar">
       <div class="navbar-container">
-        <nav id="sub-dashboard-mobile-nav" class="navbar-nav">
-          <div class="nav-pill" ref="navCenterRef" @mouseleave="handleNavMouseLeave">
+        <nav id="sub-dashboard-mobile-nav" aria-label="主导航" class="navbar-nav">
+          <div class="nav-pill" ref="navCenterRef">
             <div class="nav-indicator" :style="indicatorStyle" />
             <RouterLink
               v-for="item in navigationItems"
               :key="item.key"
               :to="item.path"
               class="nav-link"
+              :aria-label="item.desktopLabel || item.label"
               :class="{ active: isRouteActive(item.path) }"
-              @mouseenter="handleNavMouseEnter"
             >
               {{ item.label }}
             </RouterLink>
           </div>
         </nav>
-
       </div>
     </header>
 
     <main class="app-main">
       <RouterView v-slot="{ Component, route: currentRoute }">
-        <Transition name="sub-page" mode="out-in">
-          <component :is="Component" :key="currentRoute.fullPath" />
+        <Transition name="sub-page" mode="out-in" @after-leave="resetPageScroll">
+          <component :is="Component" :key="['sub-members', 'sub-earnings'].includes(currentRoute.name) ? currentRoute.path : currentRoute.fullPath" />
         </Transition>
       </RouterView>
     </main>
@@ -125,14 +158,11 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
+.sidebar { display: none; }
+
 .top-navbar {
-  background: transparent;
-  border-bottom: 0;
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 50;
+  position: relative;
+  z-index: 21;
   padding-top: env(safe-area-inset-top, 0);
 }
 
@@ -244,7 +274,13 @@ onBeforeUnmount(() => {
   width: 100%;
   flex: 1;
   min-width: 0;
-  padding: 92px 40px 40px;
+  padding: 36px;
+}
+
+.app-main :deep(.dashboard-title) {
+  margin: 4px 0 0;
+  font-size: 24px;
+  line-height: 40px;
 }
 
 .sub-page-enter-active,
@@ -258,34 +294,106 @@ onBeforeUnmount(() => {
   transform: translateY(10px);
 }
 
-@media (max-width: 980px) {
-  .navbar-container {
-    justify-content: center;
+@media (min-width: 800px) {
+  .app-layout { flex-direction: row; }
+  .top-navbar { display: none; }
+  .app-main { padding: 32px clamp(16px, 2.6vw, 36px) 40px; }
+
+  .sidebar {
+    display: block;
+    position: sticky;
+    align-self: flex-start;
+    top: 0;
+    flex: 0 0 clamp(164px, 17vw, 212px);
+    min-width: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    background: rgb(255 255 255 / 72%);
+    border-right: 1px solid var(--border-color);
   }
 
-  .nav-pill {
-    width: auto;
-    margin: 0 auto;
+  .sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 100%;
+    padding: 24px clamp(10px, 1.15vw, 16px) 16px;
   }
 
-  .nav-link {
-    justify-content: center;
+  .nav-group { min-width: 0; }
+  .side-link, .member-links a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: 14px;
+    color: #475467;
+    font-weight: 500;
+    transition: background-color .18s ease, color .18s ease;
   }
 
-  .top-navbar {
-    position: relative;
-    z-index: 21;
+  .side-link svg {
+    width: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
-  .app-main {
-    position: relative;
-    z-index: 21;
-    /* 顶栏已回文档流，不再需要 fixed 预留的 92px */
-    padding: 36px;
+  .member-links {
+    margin: 1px 0 4px 28px;
+    display: grid;
+    gap: 2px;
+  }
+
+  .member-links a {
+    min-height: 36px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .side-link:hover, .member-links a:hover {
+    background: rgb(236 236 241 / 52%);
+    color: var(--text-primary);
+  }
+
+  .side-link.active, .member-links a[aria-current="page"] {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .sidebar a[aria-current="page"] { background: rgb(236 236 241 / 86%); }
+  .account { margin-top: auto; }
+  .account::before {
+    content: '';
+    display: block;
+    height: 1px;
+    margin: 5px 14px 8px;
+    background: var(--border-color);
+  }
+
+  .account small {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-secondary);
   }
 }
 
 @media (max-width: 640px) {
+  .nav-link {
+    padding-inline: clamp(8px, calc(9vw - 21px), 18px);
+  }
+
   .top-navbar {
     padding: 12px 12px 0;
   }
@@ -297,5 +405,12 @@ onBeforeUnmount(() => {
   .app-main {
     padding: 24px;
   }
+}
+@media (max-width: 480px) {
+  .navbar-container { padding-inline: 0; }
+  .nav-pill { gap: 0; }
+}
+@media (max-width: 365px) {
+  .nav-link { font-size: 13px; }
 }
 </style>

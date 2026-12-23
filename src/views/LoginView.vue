@@ -179,7 +179,7 @@ async function handleSubmit() {
     setStatus(result.message, 'error')
     return
   }
-  router.replace('/app/withdrawal')
+  router.replace('/app')
 }
 
 async function openSendCodeDialog() {

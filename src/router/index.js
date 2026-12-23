@@ -1,16 +1,17 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { memberSectionIndex } from './memberSections'
 import { useSubApp } from '../composables/useSubApp'
 import LoginView from '../views/LoginView.vue'
 import DashboardLayout from '../layouts/DashboardLayout.vue'
-import OverviewView from '../views/OverviewView.vue'
 import ProviderKeyCreateView from '../views/ProviderKeyCreateView.vue'
 import ProviderKeysView from '../views/ProviderKeysView.vue'
 import TutorialView from '../views/TutorialView.vue'
-import WalletBalanceView from '../views/WalletBalanceView.vue'
 import MyView from '../views/MyView.vue'
 import ParentContactView from '../views/ParentContactView.vue'
 
 const { hasSession, currentUser } = useSubApp()
+
+const payoutSettings = { name: 'sub-earnings', query: { section: 'payout-settings' } }
 
 const router = createRouter({
   history: createWebHistory(),
@@ -55,24 +56,25 @@ const router = createRouter({
       children: [
         {
           path: '',
-          redirect: '/app/wallet',
+          redirect: '/app/earnings',
         },
         {
           path: 'wallet',
-          name: 'sub-wallet',
-          component: WalletBalanceView,
+          redirect: '/app/earnings',
         },
         {
           path: 'overview',
-          redirect: '/app/me/overview',
+          redirect: '/app/earnings',
         },
         {
           path: 'payout-settings',
-          redirect: '/app/me/payout-settings',
+          name: 'sub-payout-settings',
+          redirect: payoutSettings,
         },
         {
           path: 'withdrawal',
-          redirect: '/app/wallet',
+          name: 'sub-withdrawal',
+          redirect: '/app/earnings',
         },
         {
           path: 'provider-keys',
@@ -96,16 +98,27 @@ const router = createRouter({
         {
           path: 'me/overview',
           name: 'sub-me-overview',
-          component: OverviewView,
+          redirect: '/app/earnings',
+        },
+        {
+          path: 'earnings',
+          name: 'sub-earnings',
+          props: route => ({ section: route.query.section === 'payout-settings' ? 'payout-settings' : '' }),
+          component: () => import('../views/EarningsView.vue'),
         },
         {
           path: 'me/payout-settings',
           name: 'sub-me-payout-settings',
-          component: OverviewView,
+          redirect: payoutSettings,
         },
         {
           path: 'me/members',
-          name: 'sub-me-members',
+          redirect: '/app/members',
+        },
+        {
+          path: 'members',
+          name: 'sub-members',
+          props: route => ({ sectionIndex: memberSectionIndex(route) }),
           component: () => import('../views/MembersView.vue'),
         },
         {
@@ -122,11 +135,17 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth && !hasSession()) {
     return '/login'
   }
-  if (to.name === 'sub-provider-keys-new' && currentUser.value?.provider_withdraw_only) {
-    return '/app/wallet'
+  if (currentUser.value?.provider_withdraw_only && (to.name === 'sub-provider-keys-new' || to.name === 'sub-members')) {
+    return '/app/me'
+  }
+  if (
+    (to.name === 'sub-members' && to.query.section === 'shares') ||
+    (to.name === 'sub-earnings' && to.query.section === 'withdrawal')
+  ) {
+    return { name: to.name, query: { ...to.query, section: undefined }, replace: true }
   }
   if (to.meta.guestOnly && hasSession()) {
-    return '/app/wallet'
+    return '/app'
   }
   return true
 })

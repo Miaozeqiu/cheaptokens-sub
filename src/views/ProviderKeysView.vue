@@ -191,6 +191,14 @@ onMounted(() => {
             >
               云工开物计划
             </a>
+            <a
+              href="https://free.aliyun.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="header-doc-link"
+            >
+              免费服务器
+            </a>
           </div>
           <div class="toolbar-right">
             <button type="button" class="secondary-button" :disabled="app.providerKeyLoading.value" @click="reloadList">
@@ -721,7 +729,38 @@ onMounted(() => {
   box-shadow: none;
 }
 
-@media (max-width: 900px) {
+@media (min-width: 800px) and (max-width: 1230px) {
+  .list-card .page-card__body { padding-inline: 0; }
+  .table-wrap table, .table-wrap thead, .table-wrap tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .table-wrap tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18% 14% 17% 116px;
+    align-items: center;
+    row-gap: 7px;
+    border-bottom: 1px solid var(--border-color);
+    padding-block: 12px;
+  }
+
+  .table-wrap th, .table-wrap td {
+    position: static;
+    padding: 0 6px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap th:nth-child(5), .table-wrap th:nth-child(6) { display: none; }
+  .table-wrap td:nth-child(5) { grid-area: 2 / 1 / 3 / 3; }
+  .table-wrap .time-text { grid-area: 2 / 3 / 3 / -1; text-align: right; }
+  .time-text::before { content: '创建于 '; }
+  .table-wrap tr > :last-child { text-align: right; }
+}
+
+@media (max-width: 799px) {
   .metrics-grid {
     gap: 0;
     flex-wrap: nowrap;
