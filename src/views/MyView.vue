@@ -2,9 +2,24 @@
 import { computed, onMounted } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useSubApp } from '../composables/useSubApp'
+import { showToast } from '../composables/useToast'
 
 const router = useRouter()
 const app = useSubApp()
+const inviteCode = computed(() => app.currentUser.value?.provider_invite_code || '')
+const inviteLink = computed(() => {
+  const url = new URL(router.resolve({ path: '/login', query: { invite_code: inviteCode.value } }).href, window.location.origin)
+  return url.href
+})
+
+async function copyInvitation(value, label) {
+  try {
+    await navigator.clipboard.writeText(value)
+    showToast(label + '已复制', 'success')
+  } catch {
+    showToast('请手动复制邀请码', 'error')
+  }
+}
 
 const accountItems = computed(() => [
   {
@@ -21,7 +36,8 @@ const accountItems = computed(() => [
   },
 ])
 
-const subEntries = [
+const subEntries = computed(() => [
+  ...(inviteCode.value ? [{ key: 'members', label: '直属子账户管理', path: '/app/me/members' }] : []),
   {
     key: 'overview',
     label: '收益记录',
@@ -34,10 +50,10 @@ const subEntries = [
   },
   {
     key: 'contact',
-    label: '主账户联系方式',
+    label: '上级联系方式',
     path: '/app/me/contact',
   },
-]
+].filter(entry => entry.key !== 'contact' || app.currentUser.value?.parent_user_id))
 
 async function handleLogout() {
   await app.logout()
@@ -59,6 +75,18 @@ onMounted(() => {
             <span class="my-value">{{ item.value }}</span>
           </div>
         </div>
+
+        <section v-if="inviteCode" class="invitation" aria-label="邀请子账户">
+          <div>
+            <h2>邀请子账户</h2>
+            <p>对方通过链接注册时会自动填入你的邀请码。</p>
+          </div>
+          <div class="invite-actions">
+            <code>{{ inviteCode }}</code>
+            <button type="button" class="text-link-button" @click="copyInvitation(inviteCode, '邀请码')">复制邀请码</button>
+            <button type="button" class="primary-button" @click="copyInvitation(inviteLink, '邀请链接')">复制链接</button>
+          </div>
+        </section>
 
         <div class="my-entry-list" aria-label="我的子页面入口">
           <RouterLink
@@ -122,6 +150,42 @@ onMounted(() => {
   font-size: 14px;
   text-align: right;
   word-break: break-all;
+}
+
+.invitation,
+.invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.invitation {
+  padding: 20px 4px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.invitation h2 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.invitation p {
+  font-size: 13px;
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+}
+
+.invite-actions code {
+  user-select: all;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.invite-actions button {
+  font-size: 13px;
+  min-height: 38px;
 }
 
 .my-entry-list {

@@ -18,13 +18,21 @@ const carouselImages = [
 const steps = [
   { label: '领取学生优惠券', hint: '打开阿里云活动页，领取学生 300 元优惠券。' },
   { label: '创建 API_KEY（电脑）', hint: '在电脑上打开百炼平台，创建一个 API Key。' },
-  { label: '领取一台免费服务器', hint: '使用专用代理前，请先联系上级。' },
-  { label: '填入网站', hint: '把 API Key 和 API Host 填到本站「百炼 Key」页。' },
+  { label: '领取一台免费服务器', hint: '每把新 Key 都需要专用代理，领取前请先联系上级。' },
+  { label: '填入网站', hint: '填写 API Key、API Host 和专用代理信息。' },
   { label: '注意事项（重要）', hint: '免费额度将尽时不要操作。优惠券抵扣的是付费额度。' },
   { label: '如何多拿 5 块钱', hint: '直接购买入门型 AI 通用节省计划即可多拿 5 块钱。' },
 ]
 
 const activeStep = ref(0)
+const stepper = ref(null)
+
+async function showKeyGuide() {
+  selectStep(3)
+  await nextTick()
+  stepper.value?.querySelector('[aria-current="step"]')?.focus({ preventScroll: true })
+  stepper.value?.scrollIntoView({ block: 'start' })
+}
 const { isAuthenticated, parentContact, fetchParentContact, fetchParentContactImage } = useSubApp()
 const contactStatus = ref('idle')
 const contactImage = ref('')
@@ -174,7 +182,7 @@ function selectCarouselItem(index) {
 
 <template>
   <div class="login-tutorial">
-    <div class="tutorial-stepper" aria-label="步骤导航">
+    <div ref="stepper" class="tutorial-stepper" aria-label="步骤导航">
       <template v-for="(step, index) in steps" :key="step.label">
         <button
           type="button"
@@ -282,7 +290,7 @@ function selectCarouselItem(index) {
           </svg>
           领取前请先联系上级
         </h4>
-        <p>服务器配置较为复杂，请联系上级协助操作。请勿向他人发送密码。</p>
+        <p>请先和上级确认试用资格及配置。请勿向他人发送 API Key 或密码。</p>
         <div class="tutorial-contact login-guide-step__desc" aria-live="polite">
           <template v-if="!isAuthenticated">登录后可查看上级联系方式。</template>
           <template v-else-if="contactStatus === 'loading'">正在加载上级联系方式…</template>
@@ -301,56 +309,76 @@ function selectCarouselItem(index) {
           </template>
         </div>
       </aside>
-      <p class="login-guide-step__desc">如果不使用专用代理，可以直接进入第 4 步。</p>
+      <p class="login-guide-step__desc">每把新 Key 都需要独立的服务器公网 IP。已有可用服务器，可直接从下方「复制公网 IP」开始。</p>
       <ol class="server-instructions">
         <li>
-          <strong>系统镜像请选择 <span class="ubuntu-image"><img src="/ubuntu.png" width="20" height="20" alt="" />Ubuntu</span></strong>
-          <p>前往<a class="login-guide__link" href="https://free.aliyun.com/" target="_blank" rel="noopener noreferrer">阿里云免费试用中心</a>，确认试用资格和免费额度后，按页面提示创建服务器。</p>
+          <h4>领取轻量应用服务器</h4>
+          <p>打开<a href="https://free.aliyun.com/" target="_blank" rel="noopener noreferrer">阿里云免费试用中心</a>，找到「轻量应用服务器」，点击「立即试用」。系统镜像请选择
+            <strong class="ubuntu-image"><img src="/ubuntu.png" width="18" height="18" alt="" />Ubuntu</strong>。
+          </p>
+          <a class="guide-shot" href="/tutorial/trial.png" target="_blank" rel="noopener noreferrer">
+            <img src="/tutorial/trial.png" width="380" height="432" loading="lazy" alt="轻量应用服务器试用卡片，点击右下角的立即试用" />
+          </a>
+          <p>核对试用期限，确认应付金额为 0 元再提交。</p>
         </li>
         <li>
-          <strong>复制公网 IPv4 地址</strong>
-          <p>打开服务器详情页，复制左上角服务器名称旁的公网 IPv4 地址。请勿填写私有 IP。</p>
-          <a class="console-image console-image--ip" href="/aliyun-server-console.png" target="_blank" rel="noopener noreferrer">
-            <img loading="lazy" src="/aliyun-server-console.png" alt="查看完整示意图，左上角蓝框标出公网 IPv4 地址" />
+          <h4>复制公网 IP</h4>
+          <p>进入<a href="https://swasnext.console.aliyun.com/" target="_blank" rel="noopener noreferrer">轻量应用服务器控制台</a>，等服务器显示「运行中」。复制标有「公」的 IPv4 地址，再点击「设置密码」。</p>
+          <a class="guide-shot" href="/tutorial/instance.png" target="_blank" rel="noopener noreferrer">
+            <img src="/tutorial/instance.png" width="396" height="450" loading="lazy" alt="服务器卡片中标有公的 IP 和下方的设置密码按钮" />
           </a>
+          <p>已设置过密码？打开服务器详情，点击「更多操作」→「重置密码」。</p>
         </li>
         <li>
-          <strong>设置 SSH 登录密码</strong>
-          <p>在右上角点击「更多操作」→「重置密码」，为登录账号设置新密码。下一步在「专用代理」中填写公网 IP、SSH 账号和新密码。</p>
-          <a class="console-image console-image--password" href="/aliyun-server-console.png" target="_blank" rel="noopener noreferrer">
-            <img loading="lazy" src="/aliyun-server-console.png" alt="查看完整示意图，右上角更多操作菜单中选择重置密码" />
+          <h4>设置 SSH 密码</h4>
+          <p>记下「登录名」（图中为 <strong>root</strong>）。输入两次新密码，选择「在线修改密码」，点击「确定重置」。</p>
+          <a class="guide-shot" href="/tutorial/password.png" target="_blank" rel="noopener noreferrer">
+            <img src="/tutorial/password.png" width="1300" height="1274" loading="lazy" alt="重置密码窗口中的登录名、新密码、确认密码、在线修改密码和确定重置" />
           </a>
+          <div>
+            <p>看到「重置密码成功」后再返回本站。若选择离线修改，请按提示重启服务器。</p>
+            <details>
+              <summary>查看重置成功示例</summary>
+              <a class="guide-shot" href="/tutorial/success.png" target="_blank" rel="noopener noreferrer">
+                <img src="/tutorial/success.png" width="1300" height="670" loading="lazy" alt="重置用户密码旁显示绿色对勾，提示重置密码成功" />
+              </a>
+            </details>
+          </div>
         </li>
       </ol>
-      <a class="console-image console-image--overview" href="/aliyun-server-console.png" target="_blank" rel="noopener noreferrer">
-        <img loading="lazy" src="/aliyun-server-console.png" alt="阿里云服务器控制台示意图，左上角复制公网 IPv4，右上角打开更多操作并选择重置密码。点击放大" />
-      </a>
+      <button type="button" class="guide-action guide-next" @click="showKeyGuide">下一步，填写 Key 和代理信息 →</button>
     </section>
 
-    <div v-show="activeStep === 3" class="login-tutorial__panel">
-    <div class="login-guide-step">
-      <p class="login-guide-step__title"><span class="login-guide__marker">4. 将 API Key 和 API Host 填入网站</span></p>
-      <p class="login-guide-step__desc">打开本站「百炼 Key」页，把阿里云创建好的 API Key 和 API Host 填进去。使用专用代理时，再填写服务器公网 IP、SSH 账号和密码。网站会将你的 tokens 通过 API 调用的方式，分享给有需要的人。</p>
-    </div>
-
-    <div class="login-guide-pair">
-      <img
-        class="login-guide-pair__image"
-        src="/aliyun-key-created-result.png"
-        alt="创建后显示 API Key 与 API Host 的结果截图"
-      />
-      <div class="login-guide-pair__arrow" aria-hidden="true">
-        <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-          <path d="M332.501333 183.168a42.666667 42.666667 0 0 1 57.621334-2.496l2.709333 2.496 298.666667 298.666667a42.666667 42.666667 0 0 1 2.496 57.621333l-2.496 2.709333-298.666667 298.666667a42.666667 42.666667 0 0 1-62.826667-57.621333l2.496-2.709334L600.96 512 332.501333 243.498667a42.666667 42.666667 0 0 1-2.496-57.621334l2.496-2.709333z" fill="currentColor" />
-        </svg>
+    <section v-show="activeStep === 3" class="login-tutorial__panel key-guide">
+      <h3 class="login-guide-step__title"><span class="login-guide__marker">4. 填写 Key 和代理信息</span></h3>
+      <p class="login-guide-step__desc">在本站「KEY」页点击「添加」。提交后，本站会通过这把 Key 为其他用户提供模型调用。</p>
+      <div class="key-guide-columns">
+        <div>
+          <h4>填写 Key 信息</h4>
+          <p>把第 2 步保存的 API Key 和 API Host 分别粘贴到同名输入框。API Host 只填蓝框里的域名。</p>
+          <a class="guide-shot" href="/aliyun-key-created-result.png" target="_blank" rel="noopener noreferrer">
+            <img src="/aliyun-key-created-result.png" width="958" height="1179" loading="lazy" alt="百炼密钥窗口中蓝框标出了 API Key 和 API Host" />
+          </a>
+        </div>
+        <div>
+          <h4>填写专用代理 <small>必填</small></h4>
+          <p>请按第 3 步的信息填写以下三项。每个公网 IP 只能绑定一把 Key。</p>
+          <a class="guide-shot" href="/tutorial/form.png" target="_blank" rel="noopener noreferrer">
+            <picture>
+              <source media="(max-width: 850px)" srcset="/tutorial/proxy.png" width="708" height="592" />
+              <img src="/tutorial/form.png" width="1840" height="800" loading="lazy" alt="专用代理区域依次填写公网 IP、SSH 账号和密码，再点右上角的创建" />
+            </picture>
+          </a>
+          <dl>
+            <dt>服务器公网 IP</dt><dd>标有「公」的 IPv4 地址，无需填写端口。</dd>
+            <dt>SSH 账号</dt><dd>重置密码窗口里的登录名，图中为 <strong>root</strong>。</dd>
+            <dt>SSH 密码</dt><dd>刚设置的服务器密码，请勿填写阿里云账号密码。</dd>
+          </dl>
+          <p>确认无误后点击「创建」。服务器只需向本站开放 SSH 的 <strong>22 端口</strong>，并允许密码登录和 TCP 转发。本站会加密保存登录信息，服务器重启后自动重连。</p>
+        </div>
       </div>
-      <img
-        class="login-guide-pair__image"
-        src="/aliyun-key-form-fields.png"
-        alt="填写 API Key 与 API Host 的表单截图"
-      />
-    </div>
-    </div>
+      <RouterLink v-if="isAuthenticated" class="guide-action guide-next" to="/app/provider-keys">前往 KEY 页 →</RouterLink>
+    </section>
 
     <section
       v-show="activeStep === 4"
@@ -524,6 +552,7 @@ function selectCarouselItem(index) {
 }
 
 .tutorial-stepper {
+  scroll-margin-top: 90px;
   --stepper-text-primary: #56301e;
   --stepper-text-secondary: #9ca3af;
   --stepper-active-text: hsl(19, 69.9%, 40.4%);
@@ -743,72 +772,174 @@ function selectCarouselItem(index) {
   color: #085dab;
 }
 
-.console-image {
-  display: none;
-  overflow: hidden;
-  border-radius: 10px;
-  box-shadow: 0 3px 16px rgb(15 23 42 / 8%);
-  cursor: zoom-in;
-}
-
-.console-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: left top;
-  display: block;
-}
-
-.console-image--overview {
-  display: block;
-  width: min(100%, 960px);
-  aspect-ratio: 3.75;
-}
-
-@media (max-width: 760px) {
-  .console-image--overview {
-    display: none;
-  }
-
-  .server-instructions .console-image {
-    display: block;
-    width: min(100%, 440px);
-    aspect-ratio: 2.25;
-    margin-top: 10px;
-  }
-
-  .console-image img {
-    width: 250%;
-    max-width: none;
-    height: auto;
-  }
-
-  .console-image--password img {
-    margin-left: -150%;
-  }
+.server-instructions,
+.key-guide-columns {
+  display: grid;
+  width: min(100%, 1040px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 36px);
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
 }
 
 .server-instructions {
-  box-sizing: border-box;
-  width: min(100%, 620px);
-  margin: 10px auto;
-  padding: 0 0 0 1.6em;
-  display: grid;
-  gap: 18px;
-  font-size: 16px;
-  line-height: 1.6;
+  counter-reset: instruction;
 }
 
-.server-instructions li::marker {
-  color: #ae4819;
+.server-instructions li {
+  counter-increment: instruction;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 10px;
+  align-items: start;
+}
+
+.server-instructions h4,
+.key-guide h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.server-instructions h4::before {
+  content: counter(instruction);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fae9df;
+  color: #a33c10;
+  font-size: 14px;
+}
+
+.server-instructions p,
+.key-guide-columns p,
+.key-guide dl {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.server-instructions a,
+.server-instructions summary {
+  color: #0969bb;
+  cursor: pointer;
+}
+
+.server-instructions summary {
+  font-size: 14px;
+  margin: 6px 0;
+}
+
+.guide-shot {
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 14px rgb(35 29 23 / 8%);
+  width: 100%;
+  background: white;
+}
+
+.guide-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+a.guide-shot {
+  cursor: zoom-in;
+}
+
+.guide-action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #a83d13;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.guide-action:hover {
+  text-decoration: underline;
+}
+
+.guide-next {
+  padding: 12px 0;
+  margin: 6px 0 18px;
+  font-size: 15px;
+}
+
+.key-guide {
+  margin-top: 16px;
+  gap: 14px;
+}
+
+.key-guide-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.key-guide-columns > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.key-guide small {
+  font-size: 12px;
+  color: #b42318;
+  background: #fef0ef;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.key-guide dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+}
+
+.key-guide dt {
+  color: var(--text-primary);
   font-weight: 600;
 }
 
-.server-instructions p {
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.8;
-  color: var(--text-secondary);
+.key-guide dd {
+  margin: 0;
+}
+
+@media (max-width: 850px) {
+  .server-instructions,
+  .key-guide-columns {
+    width: min(100%, 480px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .server-instructions li {
+    grid-row: auto;
+    grid-template-rows: auto;
+  }
+
+  .key-guide-columns > div:first-child .guide-shot {
+    aspect-ratio: 958 / 505;
+  }
+
+  .server-instructions .guide-shot,
+  .key-guide-columns > div:first-child .guide-shot {
+    width: min(100%, 360px);
+    margin: 0 auto;
+  }
 }
 
 .ubuntu-image {
@@ -855,41 +986,6 @@ function selectCarouselItem(index) {
   padding: 0;
   font: inherit;
   cursor: pointer;
-}
-
-.login-guide-pair {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  margin-top: 18px;
-}
-
-.login-guide-pair__image {
-  display: block;
-  width: 100%;
-  max-width: 360px;
-  height: auto;
-  margin-inline: auto;
-  object-fit: contain;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 14px;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
-}
-
-.login-guide-pair__arrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  color: #9ca3af;
-}
-
-.login-guide-pair__arrow svg {
-  display: block;
-  width: 40px;
-  height: 40px;
 }
 
 .login-guide-step {
@@ -1488,21 +1584,6 @@ function selectCarouselItem(index) {
 
   .login-guide--secondary {
     margin-top: 14px;
-  }
-
-  .login-guide-pair {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    margin-top: 14px;
-  }
-
-  .login-guide-pair__image {
-    height: auto;
-  }
-
-  .login-guide-pair__arrow {
-    width: 100%;
-    transform: rotate(90deg);
   }
 
   .login-guide-step {

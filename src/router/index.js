@@ -10,7 +10,7 @@ import WalletBalanceView from '../views/WalletBalanceView.vue'
 import MyView from '../views/MyView.vue'
 import ParentContactView from '../views/ParentContactView.vue'
 
-const { hasSession } = useSubApp()
+const { hasSession, currentUser } = useSubApp()
 
 const router = createRouter({
   history: createWebHistory(),
@@ -104,6 +104,11 @@ const router = createRouter({
           component: OverviewView,
         },
         {
+          path: 'me/members',
+          name: 'sub-me-members',
+          component: () => import('../views/MembersView.vue'),
+        },
+        {
           path: 'me/contact',
           name: 'sub-me-contact',
           component: ParentContactView,
@@ -116,6 +121,9 @@ const router = createRouter({
 router.beforeEach((to) => {
   if (to.meta.requiresAuth && !hasSession()) {
     return '/login'
+  }
+  if (to.name === 'sub-provider-keys-new' && currentUser.value?.provider_withdraw_only) {
+    return '/app/wallet'
   }
   if (to.meta.guestOnly && hasSession()) {
     return '/app/wallet'

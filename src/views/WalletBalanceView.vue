@@ -215,7 +215,8 @@ onMounted(async () => {
           </div>
           <div v-else-if="!app.withdrawalRequests.value.length" class="empty-state">
             <h4>暂无提现记录</h4>
-            <p>提交后由主账户审核；通过后余额转入主账户钱包，可在此查看进度。</p>
+            <p v-if="app.currentUser.value?.parent_user_id">提交后由直属上级审核，通过后余额转入上级钱包。</p>
+            <p v-else>提交后由平台审核，可在此查看进度。</p>
           </div>
           <div v-else class="table-wrap">
             <table>

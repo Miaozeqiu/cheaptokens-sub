@@ -304,7 +304,7 @@ async function handleQRCodeSelected(kind, event) {
 onMounted(async () => {
   await Promise.all([
     app.fetchWallet(),
-    app.fetchRevenueShares(1, revenuePageSize.value),
+    app.currentUser.value?.parent_user_id && app.fetchRevenueShares(1, revenuePageSize.value),
     app.fetchProviderKeys(),
     app.fetchWithdrawalRequests(1, withdrawalPageSize.value),
     app.fetchPayoutSettings(),
@@ -343,6 +343,25 @@ onMounted(async () => {
       </div>
     </article>
 
+    <article v-else-if="activeTab === 'overview' && !app.currentUser.value?.parent_user_id" class="page-card list-card overview-record-card">
+      <div class="page-card__body">
+        <h3 class="list-title">我的 Key 收益</h3>
+        <div v-if="!app.providerKeys.value.length" class="empty-state">{{ app.providerKeyLoading.value ? '正在加载…' : '暂无 Key 收益记录' }}</div>
+        <div v-else class="table-wrap">
+          <table>
+            <thead><tr><th>备注</th><th>请求数</th><th>累计收益</th></tr></thead>
+            <tbody>
+              <tr v-for="key in app.providerKeys.value" :key="key.id">
+                <td>{{ key.remark }}</td>
+                <td>{{ Number(key.total_requests || 0).toLocaleString('zh-CN') }}</td>
+                <td><strong>{{ app.formatMoney(key.net_income ?? key.total_income, 4) }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+
     <article v-else-if="activeTab === 'overview'" class="page-card list-card overview-record-card">
       <div class="page-card__body">
         <header class="list-toolbar">
@@ -366,7 +385,7 @@ onMounted(async () => {
                   <th>时段</th>
                   <th>请求数</th>
                   <th>上游消耗</th>
-                  <th>主账户分成</th>
+                  <th>上级分成</th>
                   <th>自己所得</th>
                 </tr>
               </thead>

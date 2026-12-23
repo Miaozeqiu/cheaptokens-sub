@@ -10,7 +10,7 @@ let copiedTimer = null
 
 const breadcrumbItems = [
   { label: '我的', path: '/app/me' },
-  { label: '主账户联系方式', path: '/app/me/contact' },
+  { label: '上级联系方式', path: '/app/me/contact' },
 ]
 
 const wechatAccount = computed(() =>
@@ -86,7 +86,7 @@ onMounted(() => {
 
     <article class="contact-card">
       <div v-if="app.parentContactLoading.value" class="contact-empty">正在加载…</div>
-      <div v-else-if="!hasParentContact" class="contact-empty">主账户暂未设置联系方式</div>
+      <div v-else-if="!hasParentContact" class="contact-empty">上级暂未设置联系方式</div>
       <div v-else class="contact-form">
         <div class="contact-field">
           <span class="contact-field__label">微信号</span>
@@ -123,7 +123,7 @@ onMounted(() => {
             target="_blank"
             rel="noreferrer"
           >
-            <img class="contact-image" :src="parentContactImageUrl" alt="主账户微信图片" />
+            <img class="contact-image" :src="parentContactImageUrl" alt="上级微信图片" />
           </a>
           <div v-else class="contact-image contact-image--empty">未上传</div>
         </div>

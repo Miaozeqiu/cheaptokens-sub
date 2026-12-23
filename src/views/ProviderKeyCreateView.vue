@@ -38,21 +38,11 @@ async function toggleSetting(id) {
 const proxyIP = ref('')
 const sshUser = ref('')
 const sshPassword = ref('')
-const useProxy = computed(() => Boolean(proxyIP.value || sshUser.value || sshPassword.value))
 
-const createLabel = computed(() => {
-  if (!app.providerKeyLoading.value) return '创建'
-  return useProxy.value ? '安装并验证中…' : '创建中…'
-})
-
-function clearProxy() {
+function clearCreateSecrets() {
   proxyIP.value = ''
   sshUser.value = ''
   sshPassword.value = ''
-}
-
-function clearCreateSecrets() {
-  clearProxy()
   form.api_key = ''
   disposed = true
 }
@@ -76,9 +66,7 @@ function close() {
 async function handleCreate() {
   if (app.providerKeyLoading.value) return
   if (!form.remark) form.remark = defaultRemark
-  const proxy = useProxy.value
-    ? { ip: proxyIP.value, ssh_username: sshUser.value, ssh_password: sshPassword.value }
-    : null
+  const proxy = { ip: proxyIP.value, ssh_username: sshUser.value, ssh_password: sshPassword.value }
   sshPassword.value = ''
   const result = await app.createProviderKey({ ...form, ratio: ratioPercent.value / 100 }, proxy)
   if (disposed) return
@@ -108,7 +96,7 @@ async function handleCreate() {
       <h1 v-if="!dialog">添加百炼 Key</h1>
       <button type="submit" form="provider-create-form" class="primary-button provider-dialog-submit"
         :disabled="app.providerKeyLoading.value">
-        {{ createLabel }}
+        {{ app.providerKeyLoading.value ? '连接并验证中…' : '创建' }}
       </button>
     </header>
 
@@ -189,34 +177,31 @@ async function handleCreate() {
         </section>
 
         <section class="proxy-section">
-          <div class="proxy-heading">
-            <h2 class="section-title">
-              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="3" width="20" height="7" rx="2" />
-                <rect x="2" y="14" width="20" height="7" rx="2" />
-                <path d="M6 6.5h1M6 17.5h1" />
-              </svg>
-              专用代理 <small>可选</small>
-            </h2>
-            <button v-if="useProxy" class="text-link-button" type="button" @click="clearProxy">清空代理</button>
-          </div>
+          <h2 class="section-title">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="7" rx="2" />
+              <rect x="2" y="14" width="20" height="7" rx="2" />
+              <path d="M6 6.5h1M6 17.5h1" />
+            </svg>
+            专用代理 <small>必填</small>
+          </h2>
           <div class="proxy-fields">
             <div class="proxy-host">
               <label>
                 <span>服务器公网 IP</span>
-                <input v-model.trim="proxyIP" type="text" :required="useProxy" maxlength="15" inputmode="decimal"
+                <input v-model.trim="proxyIP" type="text" required pattern=".*\S.*" maxlength="15" inputmode="decimal"
                   placeholder="公网 IPv4 地址" autocomplete="off" />
               </label>
               <label>
                 <span>SSH 账号</span>
-                <input v-model.trim="sshUser" type="text" :required="useProxy" maxlength="80" placeholder="登录用户名"
+                <input v-model.trim="sshUser" type="text" required pattern=".*\S.*" maxlength="80" placeholder="登录用户名"
                   autocomplete="off" autocapitalize="none" spellcheck="false" />
               </label>
             </div>
             <label>
               <span>SSH 密码</span>
-              <input v-model="sshPassword" type="password" :required="useProxy" maxlength="512"
+              <input v-model="sshPassword" type="password" required pattern=".*\S.*" maxlength="512"
                 autocomplete="new-password" placeholder="密码" />
             </label>
           </div>
@@ -290,9 +275,9 @@ async function handleCreate() {
 
 .section-title small {
   font-size: 12px;
-  color: var(--text-secondary);
-  font-weight: 400;
-  background: var(--surface-hover);
+  color: #b42318;
+  font-weight: 500;
+  background: #fef0ef;
   border-radius: 6px;
   padding: 0 7px;
   line-height: 21px;
@@ -382,12 +367,6 @@ async function handleCreate() {
   min-height: 44px;
   min-width: 40px;
   text-align: right;
-}
-
-.proxy-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .proxy-host {

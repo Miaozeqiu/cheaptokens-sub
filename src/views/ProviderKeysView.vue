@@ -196,7 +196,7 @@ onMounted(() => {
             <button type="button" class="secondary-button" :disabled="app.providerKeyLoading.value" @click="reloadList">
               刷新
             </button>
-            <button type="button" class="primary-button" @click="openCreate">
+            <button v-if="!app.currentUser.value?.provider_withdraw_only" type="button" class="primary-button" @click="openCreate">
               添加
             </button>
           </div>
@@ -208,7 +208,7 @@ onMounted(() => {
           </div>
           <div v-else-if="!app.providerKeys.value.length" class="empty-state">
             <h4>暂无百炼 Key</h4>
-            <p>添加一个百炼 API Key 后即可参与平台调度。</p>
+            <p v-if="!app.currentUser.value?.provider_withdraw_only">添加一个百炼 API Key 后即可参与平台调度。</p>
           </div>
           <div v-else class="table-wrap">
             <table>

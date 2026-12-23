@@ -288,7 +288,7 @@ async function sendCode() {
   sendingCode.value = true
   try {
     const guardPayload = await ensureAuthGuardPayload()
-    const response = await fetch(apiUrl('/api/send-code'), {
+    const response = await fetch(apiUrl('/api/sub-accounts/send-code'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, ...guardPayload }),
@@ -481,7 +481,10 @@ async function fetchProviderKeys() {
   }
 }
 
-async function createProviderKey(form, proxy = null) {
+async function createProviderKey(form, proxy) {
+  if (!proxy?.ip?.trim() || !proxy.ssh_username?.trim() || !proxy.ssh_password?.trim()) {
+    return { ok: false, message: '请填写服务器公网 IP、SSH 账号和密码' }
+  }
   providerKeyLoading.value = true
   try {
     const baseUrl = String(form.base_url || '').trim()
@@ -490,15 +493,14 @@ async function createProviderKey(form, proxy = null) {
       : /^https?:\/\//i.test(baseUrl)
         ? baseUrl
         : `https://${baseUrl}`
-    const payload = { ...form, base_url: normalizedBaseUrl }
-    if (proxy) payload.proxy = proxy
-    const response = await authFetch(proxy ? '/api/provider-keys/with-proxy' : '/api/provider-keys', {
+    const payload = { ...form, base_url: normalizedBaseUrl, proxy }
+    const response = await authFetch('/api/provider-keys/with-proxy', {
       method: 'POST',
       redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (proxy && response.status === 404) {
+    if (response.status === 404) {
       return { ok: false, message: '当前服务暂不支持专用代理，未创建 Key' }
     }
     const data = await response.json()
@@ -668,10 +670,14 @@ async function createWithdrawalRequest(amount, remark) {
   }
 }
 
+function payoutPath() {
+  return currentUser.value?.parent_user_id ? '/api/sub-accounts/payout-settings' : '/api/payout-settings'
+}
+
 async function fetchPayoutSettings() {
   payoutSettingsLoading.value = true
   try {
-    const response = await authFetch('/api/sub-accounts/payout-settings')
+    const response = await authFetch(payoutPath())
     const data = await response.json()
     if (!response.ok) {
       return { ok: false, message: data.message || '读取收款信息失败' }
@@ -724,7 +730,7 @@ async function fetchParentContact() {
 async function updatePayoutSettings(payload) {
   payoutSettingsLoading.value = true
   try {
-    const response = await authFetch('/api/sub-accounts/payout-settings', {
+    const response = await authFetch(payoutPath(), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -767,7 +773,7 @@ async function uploadPayoutQRCode(kind, file) {
   try {
     const formData = new FormData()
     formData.append('file', file)
-    const response = await authFetch(`/api/sub-accounts/payout-settings/upload?kind=${encodeURIComponent(uploadKind)}`, {
+    const response = await authFetch(`${payoutPath()}/upload?kind=${encodeURIComponent(uploadKind)}`, {
       method: 'POST',
       body: formData,
     })
@@ -799,6 +805,7 @@ export function useSubApp() {
     forgotPasswordForm,
     resetPasswordForm,
     authToken,
+    authFetch,
     currentUser,
     sessionExpiresAt,
     authGuard,

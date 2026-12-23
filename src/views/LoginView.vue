@@ -225,7 +225,7 @@ async function handleRegister() {
     return
   }
   if (!app.registerForm.value.invite_code.trim()) {
-    setStatus('请填写主账户邀请码', 'error')
+    setStatus('请填写上传站邀请码', 'error')
     return
   }
   if (!app.registerForm.value.code.trim()) {
@@ -300,8 +300,10 @@ async function handleResetPassword() {
 
       <div v-else class="auth-card-head">
         <h2>{{ isForgotPassword ? '忘记密码' : '重置密码' }}</h2>
-        <p>{{ isForgotPassword ? '输入子账户注册邮箱，我们将发送重置密码链接。' : '请设置新的子账户登录密码。' }}</p>
+        <p>{{ isForgotPassword ? '输入上传站注册邮箱，我们将发送重置密码链接。' : '请设置新的上传站登录密码。' }}</p>
       </div>
+
+      <p v-if="showModeSwitch" class="auth-footnote">百炼 Key 上传站与 Token 站独立登录。{{ mode === 'login' ? '原主账户可用原邮箱和密码登录。' : '注册后仅与直接邀请人分成。' }}</p>
 
       <form v-if="showModeSwitch && mode === 'login'" class="auth-form" @submit.prevent="handleSubmit">
         <label class="field">
@@ -352,12 +354,12 @@ async function handleResetPassword() {
         </label>
 
         <label class="field">
-          <span>主账户邀请码<span class="field-required">必填</span></span>
+          <span>上传站邀请码<span class="field-required">必填</span></span>
           <input
             v-model.trim="app.registerForm.value.invite_code"
             type="text"
             maxlength="64"
-            placeholder="请向主账户获取邀请码，无邀请码无法注册"
+            placeholder="请向邀请人获取邀请码"
           />
         </label>
 
@@ -398,7 +400,7 @@ async function handleResetPassword() {
         </label>
 
         <button type="submit" class="primary-button submit-button" :disabled="registerSubmitting">
-          {{ registerSubmitting ? '处理中...' : '注册并绑定主账户' }}
+          {{ registerSubmitting ? '处理中...' : '注册并绑定邀请人' }}
         </button>
       </form>
 
@@ -409,7 +411,7 @@ async function handleResetPassword() {
             v-model.trim="app.forgotPasswordForm.value.email"
             type="email"
             autocomplete="email"
-            placeholder="子账户登录邮箱"
+            placeholder="上传站登录邮箱"
           />
         </label>
 
