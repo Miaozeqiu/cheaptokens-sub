@@ -3,9 +3,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { memberLocation, memberSectionIndex, memberSections } from '../router/memberSections'
 import { useSubApp } from '../composables/useSubApp'
+import { providePendingReviews } from '../composables/usePendingReviews'
+import ReviewBadge from '../components/ReviewBadge.vue'
 
 const route = useRoute()
 const { currentUser } = useSubApp()
+const pendingReviews = providePendingReviews()
 const navCenterRef = ref(null)
 const indicatorStyle = ref({
   width: '0px',
@@ -40,6 +43,10 @@ const activeSection = computed(() => memberSectionIndex(route))
 
 function isRouteActive(basePath) {
   return route.path === basePath || route.path.startsWith(`${basePath}/`)
+}
+
+function showMemberAlert(item) {
+  return item.key === 'members' && !isRouteActive(item.path) && pendingReviews.value > 0
 }
 
 function resetPageScroll() {
@@ -106,6 +113,7 @@ onBeforeUnmount(() => {
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="item.icon"/></svg>
             <span>{{ item.desktopLabel || item.label }}</span>
+            <ReviewBadge v-if="showMemberAlert(item)" :count="pendingReviews" />
             <small v-if="item.key === 'me'">{{ currentUser?.name }}</small>
           </RouterLink>
           <div v-if="item.key === 'members' && isRouteActive(item.path)" class="member-links">
@@ -114,7 +122,10 @@ onBeforeUnmount(() => {
               :key="section.section"
               :to="memberLocation(section)"
               :aria-current="index === activeSection ? 'page' : 'false'"
-            >{{ section.label }}</RouterLink>
+            >
+              {{ section.label }}
+              <ReviewBadge v-if="section.section === 'withdrawals'" :count="pendingReviews" />
+            </RouterLink>
           </div>
         </div>
       </nav>
@@ -130,10 +141,11 @@ onBeforeUnmount(() => {
               :key="item.key"
               :to="item.path"
               class="nav-link"
-              :aria-label="item.desktopLabel || item.label"
+              :aria-label="showMemberAlert(item) ? `子账户，${pendingReviews} 笔提现待审核` : item.desktopLabel || item.label"
               :class="{ active: isRouteActive(item.path) }"
             >
               {{ item.label }}
+              <span v-if="showMemberAlert(item)" class="review-dot" aria-hidden="true"></span>
             </RouterLink>
           </div>
         </nav>
@@ -159,6 +171,16 @@ onBeforeUnmount(() => {
 }
 
 .sidebar { display: none; }
+.sidebar .review-badge { margin-left: auto; }
+.review-dot {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+}
 
 .top-navbar {
   position: relative;

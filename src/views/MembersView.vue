@@ -5,11 +5,14 @@ import { memberLocation, memberSections as tabs } from '../router/memberSections
 import DirectMemberList from '../components/DirectMemberList.vue'
 import WithdrawalReview from '../components/WithdrawalReview.vue'
 import WithdrawalTable from '../components/WithdrawalTable.vue'
+import ReviewBadge from '../components/ReviewBadge.vue'
+import { usePendingReviews } from '../composables/usePendingReviews'
 import { filterLegacyWithdrawals, withdrawalQuery, withdrawalStatuses } from '../utils/withdrawalQuery'
 import { useSubApp } from '../composables/useSubApp'
 import { showToast } from '../composables/useToast'
 
 const app = useSubApp()
+const { count: pendingReviews, reviewed } = usePendingReviews()
 const router = useRouter()
 const inviteCode = computed(() => app.currentUser.value?.provider_invite_code || '')
 const inviteLink = computed(() => {
@@ -197,6 +200,9 @@ function closeReview() {
   reviewError.value = ''
 }
 watch(tab, closeReview)
+watch(pendingReviews, (_, previous) => {
+  if (previous != null && tab.value.section === 'withdrawals' && !saving.value && !reviewItem.value) load()
+})
 
 async function review(approve) {
   const item = reviewItem.value
@@ -206,6 +212,7 @@ async function review(approve) {
   try {
     const path = `/api/sub-accounts/withdraw-requests/${item.id}/${approve ? 'approve' : 'reject'}`
     const data = await request(path, 'POST', {})
+    reviewed()
     closeReview()
     showToast(data.message || (approve ? '已通过' : '已拒绝'), 'success')
     await load()
@@ -269,6 +276,7 @@ async function uploadContact(event) {
           :disabled="saving" @click="router.push(memberLocation(item))">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="item.icon"/></svg>
           {{ item.label }}
+          <ReviewBadge v-if="item.section === 'withdrawals'" :count="pendingReviews" />
         </button>
       </nav>
       <div v-if="tab.section === 'withdrawals'" class="filters" role="search" aria-label="筛选提现申请">
