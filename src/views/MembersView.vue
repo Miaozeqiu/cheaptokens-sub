@@ -257,7 +257,7 @@ async function uploadContact(event) {
 <template>
   <section class="members" :class="{ 'has-sidebar-nav': inviteCode }">
     <header class="page-heading">
-      <h1><span class="mobile-title">子账户管理</span><span class="section-title">{{ tab.label }}</span></h1>
+      <h1><span class="mobile-title">下级用户</span><span class="section-title">{{ tab.label }}</span></h1>
       <div v-if="inviteCode" class="invitation">
         <button class="copy-code" type="button" title="复制邀请码" aria-label="复制邀请码" @click="copyInvitation(inviteCode, '邀请码')">
           邀请码 <code>{{ inviteCode }}</code>
@@ -378,7 +378,7 @@ async function uploadContact(event) {
       </form>
       <div v-else-if="!items.length" class="notice">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="tab.icon"/></svg>
-        {{ tab.section === '' ? '暂时没有直属成员' : filtered ? '没有符合筛选条件的提现申请' : '暂无提现申请' }}
+        {{ tab.section === '' ? '暂无下级用户' : filtered ? '没有符合筛选条件的提现申请' : '暂无提现申请' }}
       </div>
       <template v-else>
         <DirectMemberList
@@ -390,7 +390,7 @@ async function uploadContact(event) {
         <WithdrawalTable v-else-if="tab.section === 'withdrawals'" :items="items" :saving="saving"
           @open="reviewItem = $event" />
         <footer>
-          <span class="total">共 {{ total.toLocaleString('zh-CN') }} {{ tab.section === '' ? '人' : '条' }}<span v-if="tab.section === ''" class="rule"> · 仅直属成员的 Key 收益参与分成</span></span>
+          <span class="total">共 {{ total.toLocaleString('zh-CN') }} {{ tab.section === '' ? '人' : '条' }}<span v-if="tab.section === ''" class="rule"> · 我的收益已扣除上级分成</span></span>
           <div v-if="pageCount > 1" class="pager" aria-label="分页">
             <button aria-label="上一页" :disabled="page === 1 || saving" @click="goToPage(page - 1)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>

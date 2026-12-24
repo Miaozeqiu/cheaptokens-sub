@@ -26,7 +26,7 @@ const navigationItems = computed(() => [
     icon: 'M16 8h.01 M21 8.5a6.5 6.5 0 0 1-8.5 6.2L10 17.2V20H7v2H2v-4l6.3-6.4A6.5 6.5 0 1 1 21 8.5Z',
   },
   {
-    key: 'members', label: '子账户', path: '/app/members',
+    key: 'members', label: '下级用户', path: '/app/members',
     icon: memberSections[0].icon,
   },
   {
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
               :key="item.key"
               :to="item.path"
               class="nav-link"
-              :aria-label="showMemberAlert(item) ? `子账户，${pendingReviews} 笔提现待审核` : item.desktopLabel || item.label"
+              :aria-label="showMemberAlert(item) ? `${item.label}，${pendingReviews} 笔提现待审核` : item.desktopLabel || item.label"
               :class="{ active: isRouteActive(item.path) }"
             >
               {{ item.label }}

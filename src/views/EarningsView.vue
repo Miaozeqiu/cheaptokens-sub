@@ -34,7 +34,7 @@ const active = computed(() => selected.value?.row ?? today.value)
 const period = computed(() => rows.value.reduce((sum, row) => sum + Math.round(row.total * 1e6), 0) / 1e6)
 const summaryFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const detailFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
-function money(amount, format = detailFormat) {
+function money(amount, format = summaryFormat) {
   return amount == null ? '—' : '¥' + format.format(amount)
 }
 function shortDate(day) {
@@ -143,10 +143,9 @@ function barStyle(row) {
       @submitted="detail = 'withdrawals'"
     >
       <div class="metrics" :aria-busy="loading">
-        <div><span>今日收益</span><strong>{{ money(today?.total, summaryFormat) }}</strong></div>
-        <div><span>昨日收益</span><strong>{{ money(yesterday?.total, summaryFormat) }}</strong></div>
-        <div><span>近 {{ days }} 天收益</span><strong>{{ today ? money(period, summaryFormat) : '—' }}</strong></div>
-        <div><span>今日 Key 结算次数</span><strong>{{ today?.requests.toLocaleString('zh-CN') ?? '—' }}</strong></div>
+        <div><span>今日收益</span><strong>{{ money(today?.total) }}</strong></div>
+        <div><span>昨日收益</span><strong>{{ money(yesterday?.total) }}</strong></div>
+        <div><span>近 {{ days }} 天收益</span><strong>{{ today ? money(period) : '—' }}</strong></div>
       </div>
       <p v-if="error" role="alert" class="warning">{{ error }}<button :disabled="loading" class="text-link-button" @click="load(failedRange)">重试</button></p>
 
@@ -173,8 +172,8 @@ function barStyle(row) {
           <div v-if="selected" id="daily-readout" class="readout" role="tooltip"
             :class="{ below: selected.below }" :style="{ '--x': selected.x + 'px', top: selected.y + 'px' }">
             <strong>{{ shortDate(active.date) }}</strong><strong>{{ money(active.total) }}</strong>
-            <span>Key 净收益</span><b>{{ money(active.key_income) }}</b>
-            <span>直属分成</span><b>{{ money(active.member_income) }}</b>
+            <span>Key 净收益</span><b>{{ money(active.key_income, detailFormat) }}</b>
+            <span>下级分成</span><b>{{ money(active.member_income) }}</b>
           </div>
         </div>
       </template>
@@ -185,14 +184,13 @@ function barStyle(row) {
       </div>
       <table v-if="today && detail === 'daily'" aria-label="每日收益明细">
         <thead>
-          <tr><th>日期</th><th>Key 结算次数</th><th>Key 净收益</th><th>直属分成</th><th>总收益</th></tr>
+          <tr><th>日期</th><th>Key 净收益</th><th>下级分成</th><th>总收益</th></tr>
         </thead>
         <tbody>
           <tr v-for="row in dailyRows" :key="row.date">
             <td><time :datetime="row.date">{{ row.date }}</time></td>
-            <td><span>Key 结算次数</span>{{ row.requests.toLocaleString('zh-CN') }}</td>
-            <td><span>Key 净收益</span>{{ money(row.key_income) }}</td>
-            <td><span>直属分成</span>{{ money(row.member_income) }}</td>
+            <td><span>Key 净收益</span>{{ money(row.key_income, detailFormat) }}</td>
+            <td><span>下级分成</span>{{ money(row.member_income) }}</td>
             <td>{{ money(row.total) }}</td>
           </tr>
         </tbody>
@@ -237,7 +235,7 @@ button:hover:not(:disabled) { color: var(--text-primary); }
 .refresh svg { width: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 22px 0 26px;
   padding-bottom: 24px;
   border-bottom: 1px solid var(--border-color);
@@ -338,10 +336,6 @@ th:first-child, td:first-child { text-align: left; }
 tbody tr { border-top: 1px solid var(--border-color); }
 td:last-child { font-weight: 600; }
 td span { display: none; }
-@media (max-width: 930px) {
-  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 20px; }
-  .metrics div:nth-child(3) { border-left: none; padding: 0; }
-}
 @media (max-width: 640px) {
   .earnings { margin: 0 -8px 24px; }
   h1 { font-size: 21px; line-height: 40px; }
@@ -353,17 +347,17 @@ td span { display: none; }
   .daily-pager .page { display: none; }
   .page-count { display: inline; margin-inline: 6px; }
   .metrics { margin: 16px 0 21px; padding-bottom: 22px; }
-  .metrics strong { font-size: 20px; margin-top: 4px; }
+  .metrics div + div { padding-inline: 8px 0; }
+  .metrics strong { font-size: clamp(16px, 5vw, 20px); margin-top: 4px; }
   .plot { height: 124px; }
   .plot button { font-size: 11px; }
   table, tbody { display: block; }
   thead { display: none; }
-  tbody tr { display: grid; grid-template-columns: .9fr 1.1fr 1fr; gap: 10px; padding: 14px 0; }
+  tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 0; }
   td { padding: 0; overflow-wrap: anywhere; white-space: normal; }
   td span { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
-  td:first-child { grid-column: 1 / 3; font-weight: 600; }
-  td:last-child { grid-area: 1 / 3; }
+  td:first-child { font-weight: 600; }
+  td:last-child { grid-area: 1 / 2; }
   td:nth-child(2) { text-align: left; }
-  td:nth-child(3) { text-align: center; }
 }
 </style>

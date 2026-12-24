@@ -303,7 +303,7 @@ async function handleResetPassword() {
         <p>{{ isForgotPassword ? '输入上传站注册邮箱，我们将发送重置密码链接。' : '请设置新的上传站登录密码。' }}</p>
       </div>
 
-      <p v-if="showModeSwitch" class="auth-footnote">百炼 Key 上传站与 Token 站独立登录。{{ mode === 'login' ? '原主账户可用原邮箱和密码登录。' : '注册后仅与直接邀请人分成。' }}</p>
+      <p v-if="showModeSwitch" class="auth-footnote">百炼 Key 上传站与 Token 站独立登录。{{ mode === 'login' ? '原主账户可用原邮箱和密码登录。' : '上级会从你的 Key 收益和下级分成中按比例抽成。' }}</p>
 
       <form v-if="showModeSwitch && mode === 'login'" class="auth-form" @submit.prevent="handleSubmit">
         <label class="field">

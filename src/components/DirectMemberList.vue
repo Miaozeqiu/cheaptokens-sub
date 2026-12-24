@@ -43,25 +43,25 @@ async function submit() {
 </script>
 
 <template>
-  <table aria-label="直属成员">
+  <table aria-label="下级用户列表">
     <thead>
       <tr>
         <th scope="col">成员</th>
         <th scope="col">Key 数量</th>
         <th scope="col">我的分成</th>
-        <th scope="col">累计收益</th>
+        <th scope="col">我的收益</th>
         <th scope="col">操作</th>
       </tr>
     </thead>
     <tbody v-for="item in items" :key="item.id">
       <tr class="member">
         <td class="identity">
-          <strong>{{ item.remark || item.name }}</strong>
+          <strong>{{ item.name || '—' }}</strong><small v-if="item.remark?.trim()">（{{ item.remark.trim() }}）</small>
           <span v-if="item.email">{{ item.email }}</span>
         </td>
         <td><span class="label">Key 数量</span>{{ item.provider_key_count }}</td>
         <td><span class="label">我的分成</span>{{ percent(item.revenue_share_rate) }}%</td>
-        <td class="income"><span class="label">累计收益</span>{{ formatMoney(item.parent_total_income) }}</td>
+        <td class="income"><span class="label">我的收益</span>{{ formatMoney(item.parent_total_income) }}</td>
         <td class="operation">
           <button
             type="button"
@@ -92,11 +92,14 @@ async function submit() {
         <span>备注</span>
         <input v-model.trim="edit.remark" maxlength="120" :disabled="saving" placeholder="填写成员备注" />
       </label>
-      <label>
-        <span>我的分成比例（%）</span>
-        <input v-model.number="edit.rate" required type="number" inputmode="decimal"
-          min="0" max="100" step="0.0001" :disabled="saving" />
-      </label>
+      <div>
+        <label>
+          <span>我的分成比例（%）</span>
+          <input v-model.number="edit.rate" required type="number" inputmode="decimal"
+            min="0" max="100" step="0.0001" :disabled="saving" aria-describedby="member-share-hint" />
+        </label>
+        <p id="member-share-hint">从下级收益中抽取的收益</p>
+      </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <div class="actions">
         <button type="button" :disabled="saving" @click="closeEdit">取消</button>
@@ -108,13 +111,14 @@ async function submit() {
 
 <style scoped>
 table {
+  table-layout: fixed;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 th, td {
   border: none;
-  padding: 13px clamp(12px, 1.6vw, 24px);
+  padding: 13px 6px;
   text-align: right;
 }
 
@@ -123,20 +127,25 @@ th {
   font-weight: 500;
 }
 
+th:first-child { width: 26%; }
+th:last-child { width: 16%; }
+
 th:first-child, .identity {
   text-align: left;
-  width: 38%;
   padding-left: 0;
 }
 
+th:nth-child(2), th:nth-child(3),
+td:nth-child(2), td:nth-child(3) { text-align: center; }
+
 th:last-child, .operation {
-  width: 84px;
-  padding-inline: 8px 0;
+  padding-right: 0;
 }
 
 .member { border-top: 1px solid var(--border-color); }
 .identity { white-space: normal; overflow-wrap: anywhere; }
 .identity strong { font-weight: 600; }
+.identity small { color: var(--text-secondary); font-size: 13px; font-weight: 400; }
 .identity span, .label {
   display: block;
   margin-top: 3px;
@@ -146,7 +155,7 @@ th:last-child, .operation {
 }
 
 .label { display: none; }
-.income { font-weight: 600; }
+.income { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .operation button { text-align: right; min-width: 44px; min-height: 40px; font-weight: 500; }
 .editor {
   width: min(440px, calc(100vw - 32px));
@@ -164,10 +173,11 @@ th:last-child, .operation {
 header, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 h2 { margin: 0; font-size: 19px; }
 .dialog-close-icon svg { stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.editor .identity { width: auto; padding: 0 0 16px; border-bottom: 1px solid var(--border-color); font-size: 16px; }
+.editor .identity { padding: 0 0 16px; border-bottom: 1px solid var(--border-color); font-size: 16px; }
 .editor .identity span { font-size: 13px; }
 .form-grid label > span { font-weight: 500; }
 .form-grid input { border-radius: 11px; font-size: 16px; }
+#member-share-hint { margin: 6px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
 [role="alert"] { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
 .actions { justify-content: flex-end; margin-top: 6px; }
 .actions button {
@@ -199,7 +209,6 @@ h2 { margin: 0; font-size: 19px; }
     align-items: center;
   }
   .member td {
-    width: auto;
     padding: 0;
     min-width: 0;
     white-space: normal;
@@ -211,7 +220,6 @@ h2 { margin: 0; font-size: 19px; }
   }
   .member .operation { grid-area: 1 / 3; justify-self: end; }
   .member td:nth-child(2) { text-align: left; }
-  .member td:nth-child(3) { text-align: center; }
   .label { display: block; margin: 0 0 4px; }
   .member:hover td { background: transparent; }
 }

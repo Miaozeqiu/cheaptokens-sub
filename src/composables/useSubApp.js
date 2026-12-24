@@ -62,6 +62,7 @@ const wallet = ref({
 })
 
 const providerKeys = ref([])
+const providerKeyLifetimeIncome = ref(null)
 const revenueShares = ref([])
 const revenueSharesTotal = ref(0)
 
@@ -148,6 +149,7 @@ function clearSession() {
     updated_at: '',
   }
   providerKeys.value = []
+  providerKeyLifetimeIncome.value = null
   revenueShares.value = []
   revenueSharesTotal.value = 0
   withdrawalRequests.value = []
@@ -473,6 +475,7 @@ async function fetchProviderKeys() {
       return { ok: false, message: data.message || '读取百炼 Key 列表失败' }
     }
     providerKeys.value = data.items || []
+    providerKeyLifetimeIncome.value = data.lifetime_net_income ?? null
     return { ok: true }
   } catch {
     return { ok: false, message: '无法连接后端百炼 Key 接口' }
@@ -821,6 +824,7 @@ export function useSubApp() {
     revenueSharesLoading,
     wallet,
     providerKeys,
+    providerKeyLifetimeIncome,
     revenueShares,
     revenueSharesTotal,
     isAuthenticated,

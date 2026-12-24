@@ -21,13 +21,12 @@ const activeKeyCount = computed(() =>
   app.providerKeys.value.filter((item) => item.status === 'active').length,
 )
 
-const totalIncome = computed(() =>
-  app.providerKeys.value.reduce((sum, item) => sum + Number((item.net_income ?? item.total_income) || 0), 0),
-)
-
 function getDisplayIncome(record) {
   return Number((record?.net_income ?? record?.total_income) || 0)
 }
+
+const totalIncome = computed(() => app.providerKeyLifetimeIncome.value ??
+  app.providerKeys.value.reduce((sum, item) => sum + getDisplayIncome(item), 0))
 
 function setNotice(text, type = 'info') {
   showToast(text, type)
@@ -165,7 +164,7 @@ onMounted(() => {
       </article>
       <article class="metric-card page-card">
         <div class="page-card__body">
-          <span class="metric-label">累计收益</span>
+          <span class="metric-label">{{ app.providerKeyLifetimeIncome.value == null ? '当前 Key 收益' : '累计收益' }}</span>
           <strong class="metric-value">{{ app.formatMoney(totalIncome) }}</strong>
         </div>
       </article>
@@ -295,20 +294,21 @@ onMounted(() => {
           </div>
 
           <form id="provider-ratio-form" class="form-grid provider-dialog-form" @submit.prevent="handleSaveRatio">
-          <label>
-            <span>收益倍率</span>
-            <input
-              v-model.number="editingRatio"
-              type="number"
-              min="0.01"
-              max="0.84"
-              step="0.01"
-            />
-          </label>
-
-          <p class="hint-text">当前设置：{{ app.formatRatio(editingRatio) }}</p>
-          <p class="hint-text">倍率范围 0.01 - 0.84，较低倍率会提高调度优先级。实际收益=300x倍率x抽成</p>
-
+            <label>
+              <span>收益倍率 <mark v-if="editingRatio !== ''">{{ app.formatRatio(editingRatio) }}</mark></span>
+              <input
+                v-model.number="editingRatio"
+                type="number"
+                min="0.01"
+                max="0.84"
+                step="0.01"
+                aria-describedby="ratio-hint"
+              />
+            </label>
+            <div id="ratio-hint" class="hint-text">
+              <p>Key 收益 = 销售额 × 倍率</p>
+              <p>倍率范围 <mark>0.01</mark> 至 <mark>0.84</mark>，倍率越低，调度优先级越高。</p>
+            </div>
           </form>
         </div>
       </div>
@@ -629,6 +629,18 @@ onMounted(() => {
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.6;
+}
+
+#ratio-hint p { margin: 0; }
+#ratio-hint p:first-child { margin-bottom: 9px; font-size: 14px; font-weight: 500; color: var(--text-primary); }
+#provider-ratio-form mark {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #ede7ff;
+  color: #6237ad;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .provider-dialog-header-actions {

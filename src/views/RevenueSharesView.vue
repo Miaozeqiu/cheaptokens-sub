@@ -32,7 +32,7 @@ onMounted(() => {
     <div class="page-header">
       <div>
         <h2 class="page-title">收益分成记录</h2>
-        <p class="page-subtitle">查看你的百炼 Key 调度产生的收益分成明细。</p>
+        <p class="page-subtitle">查看 Key 收益和下级分成的分配明细。</p>
       </div>
       <button type="button" class="secondary-button" :disabled="app.revenueSharesLoading.value" @click="app.fetchRevenueShares(currentPage, pageSize)">
         刷新
@@ -55,7 +55,7 @@ onMounted(() => {
                 <th>时段</th>
                 <th>请求数</th>
                 <th>上游消耗</th>
-                <th>主账户分成</th>
+                <th>上级分成</th>
                 <th>自己所得</th>
               </tr>
             </thead>
