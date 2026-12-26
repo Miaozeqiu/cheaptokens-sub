@@ -38,6 +38,7 @@ async function toggleSetting(id) {
 const proxyIP = ref('')
 const sshUser = ref('')
 const sshPassword = ref('')
+const hasProxy = computed(() => Boolean(proxyIP.value || sshUser.value || sshPassword.value))
 
 function clearCreateSecrets() {
   proxyIP.value = ''
@@ -66,7 +67,9 @@ function close() {
 async function handleCreate() {
   if (app.providerKeyLoading.value) return
   if (!form.remark) form.remark = defaultRemark
-  const proxy = { ip: proxyIP.value, ssh_username: sshUser.value, ssh_password: sshPassword.value }
+  const proxy = hasProxy.value
+    ? { ip: proxyIP.value, ssh_username: sshUser.value, ssh_password: sshPassword.value }
+    : undefined
   sshPassword.value = ''
   const result = await app.createProviderKey({ ...form, ratio: ratioPercent.value / 100 }, proxy)
   if (disposed) return
@@ -184,24 +187,24 @@ async function handleCreate() {
               <rect x="2" y="14" width="20" height="7" rx="2" />
               <path d="M6 6.5h1M6 17.5h1" />
             </svg>
-            专用代理 <small>必填</small>
+            专用代理 <small>选填</small>
           </h2>
           <div class="proxy-fields">
             <div class="proxy-host">
               <label>
                 <span>服务器公网 IP</span>
-                <input v-model.trim="proxyIP" type="text" required pattern=".*\S.*" maxlength="15" inputmode="decimal"
+                <input v-model.trim="proxyIP" type="text" :required="hasProxy" pattern=".*\S.*" maxlength="15" inputmode="decimal"
                   placeholder="公网 IPv4 地址" autocomplete="off" />
               </label>
               <label>
                 <span>SSH 账号</span>
-                <input v-model.trim="sshUser" type="text" required pattern=".*\S.*" maxlength="80" placeholder="登录用户名"
+                <input v-model.trim="sshUser" type="text" :required="hasProxy" pattern=".*\S.*" maxlength="80" placeholder="登录用户名"
                   autocomplete="off" autocapitalize="none" spellcheck="false" />
               </label>
             </div>
             <label>
               <span>SSH 密码</span>
-              <input v-model="sshPassword" type="password" required pattern=".*\S.*" maxlength="512"
+              <input v-model="sshPassword" type="password" :required="hasProxy" pattern=".*\S.*" maxlength="512"
                 autocomplete="new-password" placeholder="密码" />
             </label>
           </div>
@@ -275,9 +278,9 @@ async function handleCreate() {
 
 .section-title small {
   font-size: 12px;
-  color: #b42318;
+  color: var(--text-secondary);
   font-weight: 500;
-  background: #fef0ef;
+  background: var(--bg-color);
   border-radius: 6px;
   padding: 0 7px;
   line-height: 21px;

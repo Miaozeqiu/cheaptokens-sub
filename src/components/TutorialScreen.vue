@@ -213,7 +213,7 @@ function typed(value, index) {
                 <path v-if="col" d="M2 3h20v7H2ZM2 14h20v7H2ZM5 6h3M5 17h3"/>
                 <path v-else d="M10 12a7 7 0 1 1 3 3l-2 2H8v3H5v2H2v-4ZM15 7h2"/>
               </svg>
-              {{ col ? '专用代理' : 'Key 信息' }} <small v-if="col">必填</small>
+              {{ col ? '专用代理' : 'Key 信息' }} <small v-if="col">选填</small>
             </h4>
             <div v-for="(label,i) in fields" :key="label">
               <p>{{ label === 'API Key' ? '阿里云百炼 API Key' : label }}</p>
@@ -429,7 +429,7 @@ aside strong { background: #e6f0ff; padding: .85cqw 0; color: #195bd4; }
 .columns > div:last-child { padding-left: 3cqw; }
 .columns h4 { font-size: 2.3cqw; }
 .columns svg { width: 2.7cqw; }
-.columns small { color: #c42c20; background: #fff1ed; padding: .2cqw .6cqw; font-size: 1.55cqw; }
+.columns small { color: #586481; background: #f2f4f7; padding: .2cqw .6cqw; font-size: 1.55cqw; }
 .columns .field { border-radius: 1.3cqw; }
 .setting { padding: 1.45cqw 0; margin-top: .8cqw; border-bottom: .14cqw solid #dce2ee; }
 .setting span { color: #64728c; }

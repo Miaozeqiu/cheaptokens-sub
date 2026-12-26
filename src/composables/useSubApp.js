@@ -485,7 +485,7 @@ async function fetchProviderKeys() {
 }
 
 async function createProviderKey(form, proxy) {
-  if (!proxy?.ip?.trim() || !proxy.ssh_username?.trim() || !proxy.ssh_password?.trim()) {
+  if (proxy && (!proxy.ip?.trim() || !proxy.ssh_username?.trim() || !proxy.ssh_password?.trim())) {
     return { ok: false, message: '请填写服务器公网 IP、SSH 账号和密码' }
   }
   providerKeyLoading.value = true
@@ -497,13 +497,13 @@ async function createProviderKey(form, proxy) {
         ? baseUrl
         : `https://${baseUrl}`
     const payload = { ...form, base_url: normalizedBaseUrl, proxy }
-    const response = await authFetch('/api/provider-keys/with-proxy', {
+    const response = await authFetch(proxy ? '/api/provider-keys/with-proxy' : '/api/provider-keys', {
       method: 'POST',
       redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (response.status === 404) {
+    if (proxy && response.status === 404) {
       return { ok: false, message: '当前服务暂不支持专用代理，未创建 Key' }
     }
     const data = await response.json()

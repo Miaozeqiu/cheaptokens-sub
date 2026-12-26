@@ -62,10 +62,10 @@ export const tutorialSteps = [
   },
   {
     label: '领取服务器',
-    title: '领取轻量应用服务器',
+    title: '领取轻量应用服务器（可选）',
     link: 'https://free.aliyun.com/',
     action: '去免费试用',
-    intro: '点击「立即试用」，核对试用期限和应付金额，确认 0 元后再提交。',
+    intro: '不使用专用代理可跳过本步。需要服务器时，点击「立即试用」，核对试用期限并确认应付金额为 0 元后再提交。',
     items: [
       {
         title: '领取轻量应用服务器',
@@ -106,8 +106,8 @@ export const tutorialSteps = [
   },
   {
     label: '添加 Key',
-    title: '添加 Key 和专用代理',
-    intro: '填入第 2 步的密钥和域名，以及独立公网 IP、SSH 账号和密码。提交后，其他用户可通过本站调用这把 Key。',
+    title: '添加百炼 Key',
+    intro: '填入第 2 步的密钥和域名，点击「创建」。不使用专用代理时，代理信息全部留空。提交后，其他用户可通过本站调用这把 Key。',
     items: [
       {
         title: '填写 Key 信息',
