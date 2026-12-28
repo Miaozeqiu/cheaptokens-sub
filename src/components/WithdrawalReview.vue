@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import WithdrawalCode from './WithdrawalCode.vue'
 import { withdrawalStatuses } from '../utils/withdrawalQuery'
 import { useSubApp } from '../composables/useSubApp'
@@ -9,11 +9,13 @@ const props = defineProps({
   saving: Boolean,
   error: String,
 })
-const emit = defineEmits(['close', 'confirm', 'preview'])
+const emit = defineEmits(['close', 'confirm', 'preview', 'clearError'])
 const { formatMoney, formatDateTime } = useSubApp()
 const dialog = ref(null)
 const pending = computed(() => props.item.status === 'pending')
 const decision = ref(null)
+const reason = ref('')
+const reasonInput = ref(null)
 const methods = computed(() => [
   { name: '微信', account: props.item.wechat_account, code: props.item.wechat_qr_code_proxy_path },
   { name: '支付宝', account: props.item.alipay_account, code: props.item.alipay_qr_code_proxy_path },
@@ -22,10 +24,17 @@ const methods = computed(() => [
 const codes = computed(() => methods.value.filter(method => method.code))
 const accounts = computed(() => methods.value.filter(method => !method.code))
 
+async function startRejection() {
+  decision.value = false
+  await nextTick()
+  reasonInput.value?.focus()
+}
+
 function cancel() {
   if (props.saving) return
-  if (decision.value !== null) decision.value = null
-  else emit('close')
+  if (decision.value === null) return emit('close')
+  decision.value = null
+  emit('clearError')
 }
 
 onMounted(() => dialog.value.showModal())
@@ -68,10 +77,10 @@ onBeforeUnmount(() => dialog.value.close())
         <dt>审核状态</dt>
         <dd><span :class="item.status">{{ withdrawalStatuses[item.status] || item.status }}</span></dd>
         <dt>审核时间</dt><dd>{{ item.reviewed_at ? formatDateTime(item.reviewed_at) : '—' }}</dd>
-        <dt>审核备注</dt><dd>{{ item.admin_remark || '—' }}</dd>
+        <dt>{{ item.status === 'rejected' ? '拒绝原因' : '审核备注' }}</dt><dd>{{ item.admin_remark || '—' }}</dd>
       </dl>
       <template v-else>
-        <div v-if="codes.length" class="codes">
+        <div v-if="codes.length" v-show="decision !== false" class="codes">
           <figure v-for="method in codes" :key="method.name">
             <WithdrawalCode :path="method.code" :name="method.name + '收款码'" :disabled="saving"
               @preview="(blob, title) => emit('preview', blob, title)" />
@@ -81,18 +90,21 @@ onBeforeUnmount(() => dialog.value.close())
             </figcaption>
           </figure>
         </div>
-        <p v-if="decision !== null" role="status">{{ decision
-          ? '确认通过这笔申请？通过后，提现金额将从对方钱包转入你的钱包。'
-          : '确认拒绝这笔提现申请？' }}</p>
+        <p v-if="decision === true" role="status">确认通过这笔申请？通过后，提现金额将从对方钱包转入你的钱包。</p>
+        <div v-else-if="decision === false" class="reason">
+          <label for="rejection-reason">拒绝原因<span>必填</span></label>
+          <textarea id="rejection-reason" ref="reasonInput" v-model="reason" rows="3" required
+            :disabled="saving" placeholder="请说明拒绝原因，申请人可见" />
+        </div>
         <p v-if="error" role="alert">{{ error }}</p>
         <div v-if="decision === null" class="actions">
-          <button type="button" class="reject" @click="decision = false">拒绝</button>
+          <button type="button" class="reject" @click="startRejection">拒绝</button>
           <button type="button" class="approve" @click="decision = true">通过</button>
         </div>
         <div v-else class="actions">
           <button type="button" :disabled="saving" @click="cancel">返回</button>
-          <button type="button" :class="decision ? 'approve' : 'deny'" :disabled="saving"
-            @click="emit('confirm', decision)">{{ saving ? '提交中…' : decision ? '确认通过' : '确认拒绝' }}</button>
+          <button type="button" :class="decision ? 'approve' : 'deny'" :disabled="saving || (!decision && !reason.trim())"
+            @click="emit('confirm', decision, decision ? '' : reason.trim())">{{ saving ? '提交中…' : decision ? '确认通过' : '确认拒绝' }}</button>
         </div>
       </template>
     </div>
@@ -117,7 +129,7 @@ header, .applicant, .actions { display: flex; align-items: center; justify-conte
 h2 { margin: 0; font-size: 19px; }
 .review .close, .actions button { margin: 0; padding: 0; border: 0; background: transparent; color: inherit; }
 .review button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.review .close { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--text-secondary); background: var(--surface-muted); }
+.review .close { display: grid; place-items: center; width: 34px; height: 34px; color: var(--text-secondary); }
 .close svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .applicant { padding: 22px 0; border-bottom: 1px solid var(--border-color); font-size: 16px; }
 small { display: block; font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
@@ -134,6 +146,10 @@ figure { margin: 0; text-align: center; }
 figcaption { margin-top: 8px; font-weight: 500; }
 figcaption small { font-weight: 400; }
 p { margin: 0 0 18px; line-height: 1.6; }
+.reason { display: grid; gap: 8px; margin-bottom: 20px; }
+.reason label { font-weight: 600; }
+.reason label span { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--danger); }
+.reason textarea { padding: 10px 12px; line-height: 1.6; border-radius: 11px; resize: vertical; }
 [role="alert"] { color: var(--danger); }
 .actions { justify-content: flex-end; }
 .actions button { min-width: 88px; height: 40px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--border-color); }
@@ -145,6 +161,7 @@ p { margin: 0 0 18px; line-height: 1.6; }
   .panel { padding: 16px 18px 18px; }
   .applicant { flex-wrap: wrap; padding: 16px 0; }
   .amount { font-size: 22px; }
+  .reason textarea { font-size: 16px; }
   .actions button { flex: 1; height: 44px; padding: 0 8px; }
 }
 </style>

@@ -204,14 +204,14 @@ watch(pendingReviews, (_, previous) => {
   if (previous != null && tab.value.section === 'withdrawals' && !saving.value && !reviewItem.value) load()
 })
 
-async function review(approve) {
+async function review(approve, reason) {
   const item = reviewItem.value
-  if (saving.value || item?.status !== 'pending') return
+  if (saving.value || item?.status !== 'pending' || (!approve && !reason)) return
   saving.value = true
   reviewError.value = ''
   try {
     const path = `/api/sub-accounts/withdraw-requests/${item.id}/${approve ? 'approve' : 'reject'}`
-    const data = await request(path, 'POST', {})
+    const data = await request(path, 'POST', approve ? {} : { admin_remark: reason })
     reviewed()
     closeReview()
     showToast(data.message || (approve ? '已通过' : '已拒绝'), 'success')
@@ -407,7 +407,7 @@ async function uploadContact(event) {
     </div>
 
     <WithdrawalReview v-if="reviewItem" :item="reviewItem" :saving="saving" :error="reviewError"
-      @confirm="review" @close="closeReview" @preview="openCode" />
+      @confirm="review" @clear-error="reviewError = ''" @close="closeReview" @preview="openCode" />
     <dialog ref="preview" :aria-label="previewName" @close="clearPreview">
       <img v-if="previewURL" :src="previewURL" :alt="previewName" />
       <form method="dialog"><button class="secondary-button">关闭</button></form>
